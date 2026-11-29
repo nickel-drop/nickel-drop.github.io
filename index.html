@@ -18,7 +18,7 @@
     <a href="#how">How it works</a>
     <a href="#faq">Questions</a>
     <a href="https://github.com/nickel-drop/nickel-drop.github.io">GitHub</a>
-    <a class="button small-button" href="install.html">Install</a>
+    <a class="button small-button" href="install.html" id="top-install">Install</a>
   </nav>
 </header>
 <main>
@@ -154,6 +154,11 @@
     <label class="field" id="kobo-row" hidden>Sending to
       <select id="kobo-pick"></select></label>
     <p id="sender-notice" class="notice" hidden></p>
+    <div id="update-notice" class="notice update-notice" hidden>
+      <b>Your Kobo has an update</b>
+      <p id="update-text"></p>
+      <a class="button small-button" href="install.html">How to update</a>
+    </div>
     <p id="sender-error" class="error" role="alert" hidden></p>
 
     <label class="drop" id="drop" for="files">

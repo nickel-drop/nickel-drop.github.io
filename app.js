@@ -96,6 +96,7 @@ function toast(text) {
 // The hero shows one panel; the Kobo beside it shows the matching screen, and the steps follow.
 function showHome(panel = "intro") {
   stopSent();
+  $("top-install").textContent = "Install";
   closeMenu();
   $("sender").hidden = true;
   $("hero").hidden = false;
@@ -110,6 +111,46 @@ function showHome(panel = "intro") {
     if (n === step) li.setAttribute("aria-current", "step"); else li.removeAttribute("aria-current");
   }
   window.scrollTo(0, 0);
+}
+
+function compareVersions(a, b) {
+  const pa = String(a).split(".").map(Number), pb = String(b).split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+// This site's newest program and add-on (files/manifest.json), fetched once.
+let newest = null;
+async function newestVersions() {
+  if (!newest) {
+    newest = fetch("files/manifest.json", { cache: "no-cache" }).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  }
+  return newest;
+}
+
+// The Kobo reports its versions when it checks for news (from 0.4.5 on). A Kobo that has set up
+// but never reported runs an older program. Shows what's new, and a way to the installer.
+async function showUpdate(session, st) {
+  const box = $("update-notice");
+  box.hidden = true;
+  $("top-install").textContent = "Install";
+  const m = await newestVersions();
+  if (!m || !st?.device || session !== current) return;
+  const changes = [];
+  if (!st.device_version || (m.program_version && compareVersions(st.device_version, m.program_version) < 0)) {
+    changes.push(`NickelDrop ${m.program_version || "(the newest)"}${st.device_version ? ` (it has ${st.device_version})` : ""}`);
+  }
+  if (st.device_addon && compareVersions(st.device_addon, m.version) < 0) {
+    changes.push(`the add-on ${m.version} (it has ${st.device_addon})`);
+  }
+  if (!changes.length) return;
+  $("update-text").textContent = `${changes.join(", and ")} ${changes.length > 1 ? "are" : "is"} out. ` +
+    "Plug the Kobo into a computer and run the installer: it keeps everything connected, and what's waiting stays too.";
+  $("top-install").textContent = "Update";
+  box.hidden = false;
 }
 
 // What the sender calls a Kobo: the name someone gave it, else its model ("Your Kobo Clara Colour").
@@ -174,6 +215,7 @@ async function showSender(session) {
   try {
     const st = await call("GET", "/session");
     await keepNaming(session, st);
+    showUpdate(session, st);
     if (!st.device) {
       say($("sender-notice"), "The Kobo hasn't finished setting up yet: turn on its Wi-Fi. You can send already; it collects everything once it's ready.");
     }
