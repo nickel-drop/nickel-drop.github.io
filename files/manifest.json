@@ -1,13 +1,13 @@
 {
- "version": "0.4.2",
- "program_version": "0.4.5",
- "built": "2026-11-29T20:11:41.837Z",
+ "version": "0.4.3",
+ "program_version": "0.4.6",
+ "built": "2026-11-29T21:39:34.313Z",
  "files": [
   {
    "name": "nickeldrop",
    "role": "program",
    "size": 8847520,
-   "sha256": "fe73e57e10629d6b42aa3cc30265f9084f532fd4c086c7f9da1a9217b3fd14ef"
+   "sha256": "c5291d30ae70f823a699f4c6dcc06bf8fdc9200f17476a63391e03851d185e89"
   },
   {
    "name": "nickeldrop-Kobo.tgz",
@@ -15,8 +15,8 @@
    "target": "Kobo.tgz",
    "qt": 6,
    "min_firmware": "5.18",
-   "size": 83409,
-   "sha256": "342335a52ad7b990cc8d595a0a6c9d72fbb7cc9f9545d28254970408caca41c4"
+   "size": 82820,
+   "sha256": "64b9036d6f511dcda547d82fff98dc10f7ce3c16fe1581ad8f0221f0ebb16b14"
   },
   {
    "name": "nickeldrop-KoboRoot.tgz",
@@ -25,8 +25,8 @@
    "qt": 5,
    "min_firmware": "4.23",
    "max_firmware": "5.0",
-   "size": 73134,
-   "sha256": "2c551b2fa8d5c23170c8c16b33d19991fc3afc0c9417ffd19aaebbdcd4642eaa"
+   "size": 72955,
+   "sha256": "e7be1b03eb76f1163f0c05805ed0a7193f2de2eb4893c06983203fa33956a068"
   }
  ]
 }
