@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="description" content="Run your own NickelDrop relay, free on Cloudflare.">
+<title>Run your own relay · NickelDrop</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="home.css">
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="./"><img src="favicon.svg" width="26" height="26" alt="">NickelDrop</a>
+  <nav aria-label="Site">
+    <a href="./#how">How it works</a>
+    <a href="./#faq">Questions</a>
+    <a href="https://github.com/nickel-drop/relay">GitHub</a>
+    <a class="button small-button" href="install.html">Install</a>
+  </nav>
+</header>
+<main>
+  <section class="about guide">
+    <h1>Run your own relay</h1>
+    <p class="lead">What you send to your Kobo waits on a relay until the Kobo collects it. With a relay of your own, it only ever passes through your own Cloudflare account. It's free, and takes about five minutes.</p>
+
+    <h2>What you need</h2>
+    <ul>
+      <li>A free <a href="https://dash.cloudflare.com/sign-up">Cloudflare account</a>. No payment method is needed.</li>
+      <li>A free <a href="https://github.com/signup">GitHub account</a>. Cloudflare keeps your relay's code there, so it can update it.</li>
+    </ul>
+
+    <h2>Set it up</h2>
+    <ol class="how">
+      <li><b>Deploy it.</b>
+        <a class="button primary deploy" href="https://deploy.workers.cloudflare.com/?url=https://github.com/nickel-drop/relay">Deploy to Cloudflare</a>
+        Sign in to Cloudflare and GitHub when it asks. Cloudflare makes a copy of the relay in your GitHub account and runs it from there.</li>
+      <li><b>Choose a setup key.</b> Cloudflare asks for <code>RELAY_SETUP_KEY</code>. Make one up, a few random words like <code>pencil harbour tulip sixty</code>, and keep it somewhere safe. Only someone who knows it can set up a Kobo with your relay. If you leave it empty, anyone who finds your relay's address can use it.</li>
+      <li><b>Open it.</b> Click <b>Create and deploy</b>. When it's done, open the address it shows, like <code>https://nickeldrop-relay.yourname.workers.dev</code>. The page says the relay is running.</li>
+      <li><b>Set up your Kobo.</b> On that page, click <b>Set up a Kobo with this relay</b>. The installer opens with your relay chosen; type the setup key when it asks. Or open the <a href="install.html">installer</a>, choose <b>Your own relay</b> and type the address.</li>
+    </ol>
+    <p>A Kobo already set up with another relay keeps that one. To move it to yours, install NickelDrop on it again and choose <b>Set it up again</b>. Browsers connected to it will need to connect again.</p>
+
+    <h2>Keep it up to date</h2>
+    <p>Your copy doesn't update by itself. When there's a new version, open your copy on GitHub, then <b>Actions</b>, <b>Update the relay</b>, <b>Run workflow</b>. Cloudflare deploys it a minute later. The relay's README says how to update every week without asking.</p>
+
+    <h2>Change its settings</h2>
+    <p>In Cloudflare's dashboard, open <b>Workers &amp; Pages</b>, your relay, then <b>Settings</b>, <b>Variables and Secrets</b>. You can give the relay a name, set your own limits, or stop it taking new Kobos. They're all listed in the <a href="https://github.com/nickel-drop/relay#settings">relay's README</a>. Your own relay keeps books up to 100 MB by default, and things wait 24 hours for the Kobo.</p>
+
+    <h2>Who can see what</h2>
+    <p>The Kobo and each browser have their own key, and every request is signed, so only browsers you allowed on the Kobo can send to it. But books and links sit on the relay until the Kobo collects them, and whoever runs the relay could read them. With your own relay, that's you, and Cloudflare, which runs it.</p>
+
+    <h2>Doing it by hand</h2>
+    <p>If you'd rather not use the button: clone <a href="https://github.com/nickel-drop/relay">nickel-drop/relay</a>, then with Node.js run <code>npm install</code>, <code>npx wrangler login</code>, <code>npx wrangler secret put RELAY_SETUP_KEY</code> and <code>npx wrangler deploy</code>.</p>
+  </section>
+
+  <footer>
+    <p class="small"><a href="https://github.com/nickel-drop/relay">The relay's source (MIT)</a> · <a href="https://github.com/nickel-drop/nickel-drop.github.io/issues">Report a problem</a></p>
+  </footer>
+</main>
+</body>
+</html>

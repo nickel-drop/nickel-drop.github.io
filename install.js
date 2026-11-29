@@ -361,7 +361,8 @@ function updateOptions() {
 }
 
 function updateInstall() {
-  $("install").disabled = !!state.blocked || !state.relayInfo;
+  const needsKey = isFresh() && state.relayInfo?.needs_key && !$("setup-key").value.trim();
+  $("install").disabled = !!state.blocked || !state.relayInfo || !!needsKey;
 }
 
 // ------------------------------------------------------------------ the relay
@@ -383,6 +384,14 @@ function fillRelays() {
     o.textContent = "None listed yet";
     list.append(o);
   }
+  // install.html?relay=https://... (a relay's own page links here): choose that relay.
+  const linked = relayOrigin(new URLSearchParams(location.search).get("relay") || "");
+  if (!linked) return;
+  const listed = [...list.options].find((o) => relayOrigin(o.value) === linked);
+  const kind = linked === relayOrigin(r.official.url) ? "official" : listed ? "community" : "own";
+  if (listed) list.value = listed.value;
+  if (kind === "own") $("own-url").value = linked;
+  document.querySelector(`input[name=relay][value=${kind}]`).checked = true;
 }
 
 let relayCheck = 0;
@@ -394,6 +403,7 @@ async function chooseRelay() {
   const status = $("relay-status");
   const mine = ++relayCheck;
   state.relayInfo = null;
+  $("key-row").hidden = true;
   updateInstall();
   const say = (text, how = "") => { status.className = "small " + how; status.textContent = text; };
   if (kind === "own" && !text.trim()) return say("Type your relay's address.");
@@ -412,7 +422,9 @@ async function chooseRelay() {
   if (!info.open) return say(`${info.name || host} isn't taking new e-readers. Choose another relay.`, "bad");
   const mb = Math.floor((info.limits?.max_file || 0) / 1048576);
   say(`✓ ${info.name || host}${info.operator ? `, run by ${info.operator}` : ""}.` +
-    (mb ? ` Books up to ${mb} MB, kept ${keptText(info.limits)} until collected.` : ""), "ok");
+    (mb ? ` Books up to ${mb} MB, kept ${keptText(info.limits)} until collected.` : "") +
+    (info.needs_key ? " It's private: type its setup key below." : ""), "ok");
+  $("key-row").hidden = !info.needs_key;
   state.relay = origin;
   state.relayInfo = info;
   updateInstall();
@@ -456,7 +468,10 @@ async function install() {
         key = made.key;
         session = { pub: made.pub, name, kind: "browser" };
       }
-      state.result = await relayCall("/d/new", { ...(session ? { session } : {}), model: state.model || undefined });
+      const setupKey = state.relayInfo?.needs_key ? $("setup-key").value.trim() : "";
+      state.result = await relayCall("/d/new", {
+        ...(session ? { session } : {}), model: state.model || undefined, ...(setupKey ? { setup_key: setupKey } : {}),
+      });
       current.ok();
     }
 
@@ -560,6 +575,7 @@ if (!("showDirectoryPicker" in window) || !window.isSecureContext) {
   for (const r of document.querySelectorAll("input[name=relay]")) r.addEventListener("change", chooseRelay);
   $("community-list").addEventListener("change", chooseRelay);
   $("own-url").addEventListener("change", chooseRelay);
+  $("setup-key").addEventListener("input", updateInstall);
   $("download-code").addEventListener("click", downloadCode);
   $("copy-code").addEventListener("click", copyCode);
   $("saved").addEventListener("change", () => { $("recovery-done").disabled = !$("saved").checked; });

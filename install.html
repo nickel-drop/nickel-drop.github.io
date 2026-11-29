@@ -73,9 +73,12 @@
         <span><b>A community relay</b><br><span class="small">Run by someone else, listed in the NickelDrop repository.</span>
           <select id="community-list"></select></span></label>
       <label class="choice"><input type="radio" name="relay" value="own">
-        <span><b>Your own relay</b><br><span class="small">One you run yourself (see the repository for how).</span>
+        <span><b>Your own relay</b><br><span class="small">One you run yourself, free on Cloudflare. <a href="relay.html">How to set one up</a></span>
           <input type="url" id="own-url" placeholder="https://relay.example.com" autocomplete="off" spellcheck="false"></span></label>
       <p class="small" id="relay-status" aria-live="polite"></p>
+      <label class="field" id="key-row" hidden>Setup key
+        <input type="password" id="setup-key" maxlength="200" autocomplete="off" spellcheck="false">
+        <span class="small">The key chosen when the relay was set up. Ask whoever runs it.</span></label>
       <p class="small">Whoever runs a relay can see what passes through it. Choose one you trust.</p>
     </fieldset>
     <p class="small" id="relay-kept" hidden></p>
