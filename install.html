@@ -46,6 +46,11 @@
 
   <section id="step-options" hidden>
     <h2>Your Kobo</h2>
+    <div class="status" id="kobo-status" role="status" hidden>
+      <b id="status-title"></b>
+      <ul class="small" id="status-list"></ul>
+      <p class="small" id="status-text"></p>
+    </div>
     <dl class="facts">
       <dt>Firmware</dt><dd id="firmware"></dd>
       <dt>NickelDrop</dt><dd id="current"></dd>
@@ -54,7 +59,7 @@
     <fieldset id="account-choice" hidden>
       <legend>This Kobo already has NickelDrop</legend>
       <label class="choice"><input type="radio" name="account" value="update" checked>
-        <span><b>Update it</b><br><span class="small">New program and add-on. Connected browsers and apps stay connected.</span></span></label>
+        <span><b id="update-label">Update it</b><br><span class="small">New program and add-on. Connected browsers and apps stay connected.</span></span></label>
       <label class="choice"><input type="radio" name="account" value="new">
         <span><b>Set it up again</b><br><span class="small">A new account for this Kobo. Everything connected to the old one stops working, and things waiting for it are lost.</span></span></label>
     </fieldset>

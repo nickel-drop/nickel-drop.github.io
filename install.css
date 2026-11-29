@@ -51,6 +51,14 @@ legend { padding: 0 6px; font-weight: 600; }
 .progress li.bad::before { content: "✕"; color: var(--bad); }
 footer { margin-top: 20px; }
 [hidden] { display: none !important; }
+.status { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; margin: 0 0 18px; background: var(--soft); }
+.status > b { display: flex; align-items: center; gap: 8px; font-size: 17px; }
+.status > b::before { content: ""; width: 9px; height: 9px; border-radius: 50%; background: currentColor; flex: none; }
+.status ul { margin: 8px 0 0; padding-left: 20px; }
+.status ul:empty { display: none; }
+.status p { margin: 6px 0 0; }
+.status.update { border: 2px solid var(--ink); }
+.status.ok > b { color: var(--good); }
 .addon { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 0 0 14px; }
 .addon p { margin: 6px 0 0; }
 .addon.caution { border-color: var(--bad); }

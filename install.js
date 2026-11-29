@@ -26,6 +26,9 @@ const state = {
   model: "",         // "Kobo Clara Colour", from .kobo/version
   hasAccount: false, // device.json or setup.json on the Kobo
   modInstalled: "",  // "<version> <firmware>" from .adds/nickeldrop/mod-installed
+  programVersion: "", // from .adds/nickeldrop/version (written by the program from 0.4.4 on)
+  programSha: null,   // SHA-256 of the Kobo's .adds/nickeldrop/nickeldrop, or null if it has none
+  upToDate: false,    // the program and add-on are the ones this page has
   manifest: null,
   result: null,      // from /d/new
 };
@@ -139,6 +142,17 @@ async function writeFile(root, path, data) {
   }
 }
 
+// SHA-256 of a file on the Kobo (hex), or null if it isn't there.
+async function fileSha(root, path) {
+  try {
+    const dir = await dirAt(root, path.slice(0, -1), false);
+    const file = await (await dir.getFileHandle(path[path.length - 1])).getFile();
+    return await sha256hex(await file.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
 // Removes a file if it's there.
 async function removeFile(root, path) {
   try {
@@ -198,6 +212,8 @@ async function choose() {
   state.model = modelFrom(version);
   state.hasAccount = (await exists(root, [".adds", "nickeldrop", "device.json"])) || (await exists(root, [".adds", "nickeldrop", "setup.json"]));
   state.modInstalled = ((await readText(root, [".adds", "nickeldrop", "mod-installed"])) || "").trim();
+  state.programVersion = ((await readText(root, [".adds", "nickeldrop", "version"])) || "").trim();
+  state.programSha = await fileSha(root, [".adds", "nickeldrop", "nickeldrop"]);
   state.existingRelay = "";
   for (const name of ["setup.json", "device.json"]) {
     try {
@@ -226,11 +242,12 @@ async function options() {
   }
   fillRelays();
   const m = state.manifest;
-  $("version").textContent = `NickelDrop ${m.version}.`;
+  $("version").textContent = `NickelDrop ${m.program_version || ""} (add-on ${m.version}).`;
   $("firmware").textContent = state.firmware || "unknown";
   const installedVersion = state.modInstalled.split(" ")[0];
-  $("current").textContent = state.hasAccount
-    ? `installed${installedVersion ? ` (add-on ${installedVersion})` : ""}`
+  const installed = state.hasAccount || state.programSha !== null;
+  $("current").textContent = installed
+    ? `${state.programVersion || "installed"}${installedVersion ? ` (add-on ${installedVersion})` : ""}`
     : "not installed";
   $("account-choice").hidden = !state.hasAccount;
 
@@ -269,9 +286,50 @@ async function options() {
     $("mod-note").textContent = blocked;
   }
   state.blocked = blocked;
+  showStatus(installed, installedVersion);
   $("browser-name").value = browserName();
   updateOptions();
   show("options");
+}
+
+// The card at the top: whether there's an update, and what it changes, or that it's up to date.
+function showStatus(installed, installedVersion) {
+  const m = state.manifest;
+  const box = $("kobo-status");
+  const list = $("status-list");
+  list.textContent = "";
+  state.upToDate = false;
+  box.hidden = !installed;
+  if (!installed) return;
+  const program = m.files.find((f) => f.role === "program");
+  const changes = [];
+  if (state.programSha !== program?.sha256) {
+    changes.push(`NickelDrop ${state.programVersion || "(an older version)"} → ${m.program_version || "the newest"}`);
+  }
+  if (state.modFile && !state.modCurrent) {
+    const installedFw = state.modInstalled.split(" ")[1] || "";
+    changes.push(installedVersion === m.version && installedFw !== state.firmware
+      ? `The add-on again, for the Kobo's new firmware (${state.firmware})`
+      : `Add-on ${installedVersion || "(not installed)"} → ${m.version}`);
+  }
+  for (const c of changes) {
+    const li = document.createElement("li");
+    li.textContent = c;
+    list.append(li);
+  }
+  if (changes.length) {
+    box.className = "status update";
+    $("status-title").textContent = "Update available";
+    $("status-text").textContent = state.blocked
+      ? ""
+      : "Choose Update below. Connected browsers and apps stay connected, and what's waiting for the Kobo stays too.";
+  } else {
+    state.upToDate = true;
+    box.className = "status ok";
+    $("status-title").textContent = "Up to date";
+    $("status-text").textContent = `This Kobo has NickelDrop ${m.program_version || ""} and add-on ${m.version}, the newest. ` +
+      "You can install it again if something isn't working.";
+  }
 }
 
 // A new account, or an update of the one the Kobo has (on the relay it already uses).
@@ -283,7 +341,8 @@ function updateOptions() {
   const fresh = isFresh();
   $("browser-row").hidden = !fresh;
   $("name-row").hidden = !fresh || !$("connect-browser").checked;
-  $("install").textContent = fresh ? "Install" : "Update";
+  $("install").textContent = fresh ? "Install" : state.upToDate ? "Install again" : "Update";
+  $("update-label").textContent = state.upToDate ? "Install it again" : "Update it";
   $("relay-choice").hidden = !fresh;
   $("relay-kept").hidden = fresh;
   if (fresh) {
