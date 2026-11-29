@@ -1,0 +1,62 @@
+:root {
+  --ink: #111;
+  --muted: #555;
+  --line: #d6d6d6;
+  --paper: #fff;
+  --soft: #f4f4f2;
+  --bad: #9b1c1c;
+  --good: #1d6b3a;
+  color-scheme: light dark;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  line-height: 1.55;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --ink: #eee; --muted: #aaa; --line: #3a3a3a; --paper: #161616; --soft: #222; --bad: #f19999; --good: #8fd3a5; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--soft); color: var(--ink); }
+main { max-width: 640px; margin: 0 auto; padding: 32px 20px 48px; }
+h1 { font-family: Georgia, "Rakuten Serif", serif; font-weight: 400; font-size: 34px; margin: 0 0 6px; }
+h2 { font-family: Georgia, "Rakuten Serif", serif; font-weight: 400; font-size: 24px; margin: 0 0 14px; }
+.lead { color: var(--muted); margin: 0 0 24px; }
+section { background: var(--paper); border: 1px solid var(--line); border-radius: 10px; padding: 24px; margin-bottom: 16px; }
+.small { font-size: 14px; color: var(--muted); }
+.steps { display: flex; gap: 6px; list-style: none; padding: 0; margin: 0 0 16px; font-size: 13px; color: var(--muted); counter-reset: s; }
+.steps li { flex: 1; border-top: 3px solid var(--line); padding-top: 6px; counter-increment: s; }
+.steps li::before { content: counter(s) ". "; }
+.steps li.current { border-color: var(--ink); color: var(--ink); }
+.steps li.done { border-color: var(--muted); }
+ol.plain { padding-left: 22px; margin: 0 0 18px; }
+ol.plain li { margin-bottom: 6px; }
+button { font: inherit; padding: 9px 18px; border-radius: 8px; border: 1px solid var(--ink); background: var(--paper); color: var(--ink); cursor: pointer; }
+button.primary { background: var(--ink); color: var(--paper); }
+button:disabled { opacity: .45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+.buttons { display: flex; gap: 10px; margin: 0 0 16px; flex-wrap: wrap; }
+.facts { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0 0 18px; }
+.facts dt { color: var(--muted); }
+.facts dd { margin: 0; }
+fieldset { border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin: 0 0 14px; }
+legend { padding: 0 6px; font-weight: 600; }
+.choice { display: flex; gap: 12px; align-items: flex-start; padding: 10px 0; }
+.choice input { margin-top: 5px; width: 18px; height: 18px; flex: none; }
+.field { display: block; margin: 2px 0 18px 30px; font-size: 14px; color: var(--muted); }
+.field input { display: block; width: 100%; margin-top: 4px; font: inherit; color: var(--ink); background: var(--paper); padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; }
+.code { font-family: ui-monospace, Consolas, monospace; font-size: 22px; letter-spacing: .06em; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; padding: 14px; text-align: center; word-break: break-word; }
+.error { background: var(--paper); border: 1px solid var(--bad); color: var(--bad); border-radius: 8px; padding: 12px 14px; }
+.progress { list-style: none; padding: 0; margin: 0; }
+.progress li { padding: 6px 0 6px 28px; position: relative; }
+.progress li::before { position: absolute; left: 0; content: "…"; color: var(--muted); }
+.progress li.ok::before { content: "✓"; color: var(--good); }
+.progress li.bad::before { content: "✕"; color: var(--bad); }
+footer { margin-top: 20px; }
+[hidden] { display: none !important; }
+.addon { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; margin: 0 0 14px; }
+.addon p { margin: 6px 0 0; }
+.addon.caution { border-color: var(--bad); }
+.addon.caution #mod-note { color: var(--bad); }
+.choice select, .choice input[type=url] { display: block; width: 100%; margin-top: 6px; font: inherit; color: var(--ink); background: var(--paper); padding: 7px 9px; border: 1px solid var(--line); border-radius: 8px; }
+.choice select:disabled, .choice input[type=url]:disabled { opacity: .5; }
+#relay-status.ok { color: var(--good); }
+#relay-status.bad { color: var(--bad); }
+a { color: inherit; }

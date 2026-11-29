@@ -1,0 +1,31 @@
+{
+ "version": "0.4.1",
+ "built": "2026-11-29T16:54:27.107Z",
+ "files": [
+  {
+   "name": "nickeldrop",
+   "role": "program",
+   "size": 7143584,
+   "sha256": "0f29fa678adc132a1ee20a8aae10277eacf9f3ed3376fe52320bbffe799bfbef"
+  },
+  {
+   "name": "nickeldrop-Kobo.tgz",
+   "role": "mod",
+   "target": "Kobo.tgz",
+   "qt": 6,
+   "min_firmware": "5.18",
+   "size": 81739,
+   "sha256": "55a5d08d62b197aa97af1175f33c3307d61cb266356eb6dd5cd98e51fe7cdeb7"
+  },
+  {
+   "name": "nickeldrop-KoboRoot.tgz",
+   "role": "mod",
+   "target": "KoboRoot.tgz",
+   "qt": 5,
+   "min_firmware": "4.23",
+   "max_firmware": "5.0",
+   "size": 71910,
+   "sha256": "fc2b8044301ad5f033c363b19da9e896d8827b605e18d064988df5a2c896b031"
+  }
+ ]
+}

@@ -1,0 +1,516 @@
+// NickelDrop installer (docs/nickeldrop-design.md, "Install"). Runs in Chrome or Edge, which can
+// write to a drive the person chooses (File System Access API).
+//
+//  1. The person chooses the Kobo's drive; .kobo/version says it's a Kobo and which firmware.
+//  2. The files come from this site (files/), checked against manifest.json (size, SHA-256). They
+//     never come from the relay, so a relay can't change what gets installed.
+//  3. A new account on the relay the person picks (official, community, or their own; checked
+//     with GET /d/info): POST /d/new (with this browser's public key, if it connects too). The relay
+//     returns the device id, a one-time setup token and the recovery code.
+//  4. Written to the Kobo: .adds/nickeldrop/nickeldrop, .adds/nickeldrop/setup.json, and the add-on
+//     (required) as .kobo/Kobo.tgz or .kobo/KoboRoot.tgz, picked by firmware. On its first poll,
+//     nickeldrop makes its own keys and claims the account.
+//  5. The recovery code is shown once. This browser's private key stays in this browser
+//     (IndexedDB, not extractable), for sending.
+
+const $ = (id) => document.getElementById(id);
+const state = {
+  relay: "",         // the relay this install uses (an origin, no path)
+  relays: null,      // relays.json: {official: {url, name}, community: [{url, name, operator}]}
+  relayInfo: null,   // GET /d/info of the chosen relay, once checked
+  existingRelay: "", // from the Kobo's setup.json or device.json, for updates
+  blocked: "",       // why the add-on can't be installed, if it can't
+  root: null,        // the Kobo's drive
+  firmware: "",
+  hasAccount: false, // device.json or setup.json on the Kobo
+  modInstalled: "",  // "<version> <firmware>" from .adds/nickeldrop/mod-installed
+  manifest: null,
+  result: null,      // from /d/new
+};
+
+// ------------------------------------------------------------------ small helpers
+
+function showError(message) {
+  const e = $("error");
+  e.textContent = message;
+  e.hidden = !message;
+  if (message) e.scrollIntoView({ block: "nearest", behavior: "smooth" });
+}
+
+function show(step) {
+  for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== "step-" + step;
+  let seen = false;
+  for (const li of document.querySelectorAll(".steps li")) {
+    const current = li.dataset.step === step;
+    li.classList.toggle("current", current);
+    li.classList.toggle("done", !current && !seen);
+    if (current) seen = true;
+  }
+}
+
+// The add-on build for this firmware: one with min_firmware <= firmware < max_firmware.
+function modFor(manifest, firmware) {
+  if (!firmware) return null;
+  return manifest.files.find((f) => f.role === "mod" &&
+    compareVersions(firmware, f.min_firmware) >= 0 && (!f.max_firmware || compareVersions(firmware, f.max_firmware) < 0)) || null;
+}
+
+function modRanges(manifest) {
+  return manifest.files.filter((f) => f.role === "mod")
+    .map((f) => f.max_firmware ? `${f.min_firmware} up to ${f.max_firmware}` : `${f.min_firmware} or later`).join(", or ") || "a newer installer";
+}
+
+function compareVersions(a, b) {
+  const pa = String(a).split(".").map(Number), pb = String(b).split(".").map(Number);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d) return d;
+  }
+  return 0;
+}
+
+async function sha256hex(bytes) {
+  const digest = await crypto.subtle.digest("SHA-256", bytes);
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+async function dirAt(root, parts, create) {
+  let dir = root;
+  for (const p of parts) dir = await dir.getDirectoryHandle(p, { create });
+  return dir;
+}
+
+async function readText(root, path) {
+  try {
+    const dir = await dirAt(root, path.slice(0, -1), false);
+    const file = await (await dir.getFileHandle(path[path.length - 1])).getFile();
+    return await file.text();
+  } catch {
+    return null;
+  }
+}
+
+async function exists(root, path) {
+  try {
+    const dir = await dirAt(root, path.slice(0, -1), false);
+    await dir.getFileHandle(path[path.length - 1]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// The browser writes to a temporary file and swaps it in on close, so a half-written file never
+// takes the real one's place.
+async function writeFile(root, path, data) {
+  const dir = await dirAt(root, path.slice(0, -1), true);
+  const handle = await dir.getFileHandle(path[path.length - 1], { create: true });
+  const out = await handle.createWritable();
+  try {
+    await out.write(data);
+    await out.close();
+  } catch (e) {
+    await out.abort().catch(() => {});
+    throw e;
+  }
+}
+
+// Removes a file if it's there.
+async function removeFile(root, path) {
+  try {
+    const dir = await dirAt(root, path.slice(0, -1), false);
+    await dir.removeEntry(path[path.length - 1]);
+  } catch (e) {
+    if (e.name !== "NotFoundError" && e.name !== "TypeMismatchError") throw e;
+  }
+}
+
+function browserName() {
+  const ua = navigator.userAgent;
+  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Vivaldi/.test(ua) ? "Vivaldi" : /Chrome\//.test(ua) ? "Chrome" : "Browser";
+  const os = /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Android/.test(ua) ? "Android" : /Linux/.test(ua) ? "Linux" : "";
+  return os ? `${browser} on ${os}` : browser;
+}
+
+async function relayCall(path, body) {
+  let res;
+  try {
+    res = await fetch(state.relay + path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
+  } catch {
+    throw new Error(`Couldn't reach the relay (${new URL(state.relay).host}). Check the internet connection and try again.`);
+  }
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(out.error || `The relay answered ${res.status}.`);
+  return out;
+}
+
+// This browser's sessions, kept for sending (step 4 of the work: the web app reads them).
+function saveSession(session) {
+  return new Promise((resolve, reject) => {
+    const open = indexedDB.open("nickeldrop", 1);
+    open.onupgradeneeded = () => open.result.createObjectStore("sessions", { keyPath: "device_id" });
+    open.onerror = () => reject(open.error);
+    open.onsuccess = () => {
+      const tx = open.result.transaction("sessions", "readwrite");
+      tx.objectStore("sessions").put(session);
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    };
+  });
+}
+
+// ------------------------------------------------------------------ progress list
+
+function step(text) {
+  const li = document.createElement("li");
+  li.textContent = text;
+  $("progress").append(li);
+  return {
+    ok(more) { li.classList.add("ok"); if (more) li.textContent = text + " " + more; },
+    bad() { li.classList.add("bad"); },
+  };
+}
+
+// ------------------------------------------------------------------ 1. connect
+
+async function choose() {
+  showError("");
+  let root;
+  try {
+    root = await window.showDirectoryPicker({ id: "kobo", mode: "readwrite" });
+  } catch (e) {
+    if (e.name !== "AbortError") showError("Couldn't open that drive: " + e.message);
+    return;
+  }
+  const version = await readText(root, [".kobo", "version"]);
+  if (version === null) {
+    showError("That doesn't look like a Kobo: there's no .kobo/version on it. Choose the Kobo's drive itself (KOBOeReader), not a folder on it.");
+    return;
+  }
+  if ((await root.requestPermission?.({ mode: "readwrite" })) === "denied") {
+    showError("The browser wasn't allowed to change the Kobo's drive. Choose it again and allow changes.");
+    return;
+  }
+  state.root = root;
+  state.firmware = version.trim().split(",")[2] || "";
+  state.hasAccount = (await exists(root, [".adds", "nickeldrop", "device.json"])) || (await exists(root, [".adds", "nickeldrop", "setup.json"]));
+  state.modInstalled = ((await readText(root, [".adds", "nickeldrop", "mod-installed"])) || "").trim();
+  state.existingRelay = "";
+  for (const name of ["setup.json", "device.json"]) {
+    try {
+      const conf = JSON.parse((await readText(root, [".adds", "nickeldrop", name])) || "null");
+      if (conf && conf.relay) {
+        state.existingRelay = relayOrigin(conf.relay) || "";
+        break;
+      }
+    } catch { /* damaged: it can be set up again */ }
+  }
+  await options();
+}
+
+// ------------------------------------------------------------------ 2. options
+
+async function options() {
+  try {
+    const [files, relays] = await Promise.all([
+      fetch("files/manifest.json", { cache: "no-cache" }), fetch("relays.json", { cache: "no-cache" })]);
+    if (!files.ok || !relays.ok) throw new Error();
+    state.manifest = await files.json();
+    state.relays = await relays.json();
+  } catch {
+    showError("Couldn't load the list of files. Try again in a moment.");
+    return;
+  }
+  fillRelays();
+  const m = state.manifest;
+  $("version").textContent = `NickelDrop ${m.version}.`;
+  $("firmware").textContent = state.firmware || "unknown";
+  const installedVersion = state.modInstalled.split(" ")[0];
+  $("current").textContent = state.hasAccount
+    ? `installed${installedVersion ? ` (add-on ${installedVersion})` : ""}`
+    : "not installed";
+  $("account-choice").hidden = !state.hasAccount;
+
+  // NickelDrop works through its add-on, so the firmware decides whether it can be installed,
+  // and which build (Kobo.tgz for 5.18 and later, KoboRoot.tgz for 4.23 up to 5.0).
+  state.modFile = modFor(m, state.firmware);
+  const pending = (await exists(state.root, [".kobo", "Kobo.tgz"])) ? "Kobo.tgz"
+    : (await exists(state.root, [".kobo", "KoboRoot.tgz"])) ? "KoboRoot.tgz" : "";
+  state.modCurrent = state.modInstalled === `${m.version} ${state.firmware}`;
+  const fw = state.firmware || "unknown";
+  const row = $("mod-row");
+  row.classList.remove("caution");
+  let blocked = "";
+  if (!state.modFile) {
+    blocked = `NickelDrop doesn't work on firmware ${fw} yet: it needs ${modRanges(m)}. ` +
+      "Update the Kobo's firmware (Settings → Device information → Check for update), then try again.";
+    $("mod-title").textContent = "The NickelDrop add-on";
+  } else {
+    $("mod-title").textContent = `The NickelDrop add-on (.kobo/${state.modFile.target}, for firmware ${fw})`;
+    if (state.modCurrent) {
+      $("mod-note").textContent = `Add-on ${m.version} is already installed, so it's left as it is.`;
+    } else if (pending) {
+      blocked = `Another package is waiting to be installed (.kobo/${pending}). Eject the Kobo, let it install and restart, ` +
+        "then run this again.";
+    } else if (compareVersions(state.firmware, "6") >= 0 && compareVersions(state.firmware, "7") < 0) {
+      $("mod-note").textContent = "Preview: it has been tested on a Kobo Clara Colour with firmware 6.0.";
+    } else {
+      row.classList.add("caution");
+      $("mod-note").textContent = `Not tested on firmware ${fw} yet, so be cautious: back up your books first. ` +
+        "If it crashes while the Kobo starts, it takes itself out. To remove it, make an empty file named " +
+        "uninstall-mod in .adds/nickeldrop and restart the Kobo.";
+    }
+  }
+  if (blocked) {
+    row.classList.add("caution");
+    $("mod-note").textContent = blocked;
+  }
+  state.blocked = blocked;
+  $("browser-name").value = browserName();
+  updateOptions();
+  show("options");
+}
+
+// A new account, or an update of the one the Kobo has (on the relay it already uses).
+function isFresh() {
+  return !state.hasAccount || !state.existingRelay || document.querySelector("input[name=account]:checked").value === "new";
+}
+
+function updateOptions() {
+  const fresh = isFresh();
+  $("browser-row").hidden = !fresh;
+  $("name-row").hidden = !fresh || !$("connect-browser").checked;
+  $("install").textContent = fresh ? "Install" : "Update";
+  $("relay-choice").hidden = !fresh;
+  $("relay-kept").hidden = fresh;
+  if (fresh) {
+    chooseRelay();
+  } else {
+    $("relay-kept").textContent = `Relay: ${new URL(state.existingRelay).host} (stays the same).`;
+    state.relay = state.existingRelay;
+    state.relayInfo = { kept: true };
+    updateInstall();
+  }
+}
+
+function updateInstall() {
+  $("install").disabled = !!state.blocked || !state.relayInfo;
+}
+
+// ------------------------------------------------------------------ the relay
+
+// The relay's origin, or null: https only (http on this computer, for testing), and no path.
+function relayOrigin(text) {
+  const t = String(text || "").trim();
+  let u;
+  try {
+    u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : "https://" + t);
+  } catch {
+    return null;
+  }
+  const local = u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]";
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) return null;
+  if ((u.pathname !== "/" && u.pathname !== "") || u.search || u.hash || u.username || u.password) return null;
+  return u.origin;
+}
+
+function fillRelays() {
+  const r = state.relays;
+  $("official-url").textContent = `${r.official.name} (${new URL(r.official.url).host})`;
+  const list = $("community-list");
+  list.textContent = "";
+  for (const c of r.community || []) {
+    const o = document.createElement("option");
+    o.value = c.url;
+    o.textContent = `${c.name}${c.operator ? `, run by ${c.operator}` : ""} (${new URL(c.url).host})`;
+    list.append(o);
+  }
+  $("community-radio").disabled = !list.options.length;
+  if (!list.options.length) {
+    const o = document.createElement("option");
+    o.textContent = "None listed yet";
+    list.append(o);
+  }
+}
+
+let relayCheck = 0;
+async function chooseRelay() {
+  const kind = document.querySelector("input[name=relay]:checked").value;
+  $("community-list").disabled = kind !== "community";
+  $("own-url").disabled = kind !== "own";
+  const text = kind === "official" ? state.relays.official.url : kind === "community" ? $("community-list").value : $("own-url").value;
+  const status = $("relay-status");
+  const mine = ++relayCheck;
+  state.relayInfo = null;
+  updateInstall();
+  const say = (text, how = "") => { status.className = "small " + how; status.textContent = text; };
+  if (kind === "own" && !text.trim()) return say("Type your relay's address.");
+  const origin = relayOrigin(text);
+  if (!origin) return say("That isn't a relay address. It looks like https://relay.example.com, with no path.", "bad");
+  const host = new URL(origin).host;
+  say(`Checking ${host}…`);
+  let info = null;
+  try {
+    const res = await fetch(origin + "/d/info", { cache: "no-cache" });
+    info = await res.json();
+  } catch { /* below */ }
+  if (mine !== relayCheck) return; // something else was chosen meanwhile
+  if (!info || info.app !== "nickeldrop-relay") return say(`${host} didn't answer as a NickelDrop relay.`, "bad");
+  if (info.api !== 1) return say(`${host} runs a version of NickelDrop this page doesn't know.`, "bad");
+  if (!info.open) return say(`${info.name || host} isn't taking new e-readers. Choose another relay.`, "bad");
+  const mb = Math.floor((info.limits?.max_file || 0) / 1048576);
+  say(`✓ ${info.name || host}${info.operator ? `, run by ${info.operator}` : ""}.` +
+    (mb ? ` Books up to ${mb} MB, kept ${info.limits.keep_days} days until collected.` : ""), "ok");
+  state.relay = origin;
+  state.relayInfo = info;
+  updateInstall();
+}
+
+// ------------------------------------------------------------------ 3. install
+
+async function install() {
+  showError("");
+  const fresh = isFresh();
+  if (!state.modFile || !state.relayInfo) return;
+  const withMod = !state.modCurrent;
+  const connect = fresh && $("connect-browser").checked;
+  const name = $("browser-name").value.trim() || browserName();
+  $("progress").textContent = "";
+  show("install");
+
+  let current;
+  try {
+    // Files first: nothing is created on the relay if they can't be had.
+    const wanted = state.manifest.files.filter((f) => f.role === "program" || (withMod && f === state.modFile));
+    const data = {};
+    for (const f of wanted) {
+      current = step(`Downloading ${f.name}…`);
+      const res = await fetch("files/" + encodeURIComponent(f.name), { cache: "no-cache" });
+      if (!res.ok) throw new Error(`Couldn't download ${f.name} (${res.status}).`);
+      const bytes = new Uint8Array(await res.arrayBuffer());
+      if (bytes.length !== f.size || (await sha256hex(bytes)) !== f.sha256) {
+        throw new Error(`${f.name} didn't arrive intact (its size or SHA-256 is wrong). Try again; if it keeps happening, don't install.`);
+      }
+      data[f.role] = bytes;
+      current.ok("checked");
+    }
+
+    let key = null;
+    if (fresh) {
+      current = step("Making this Kobo's account…");
+      let session;
+      if (connect) {
+        key = await crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"]);
+        const pub = new Uint8Array(await crypto.subtle.exportKey("raw", key.publicKey));
+        session = { pub: btoa(String.fromCharCode(...pub)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), name, kind: "browser" };
+      }
+      state.result = await relayCall("/d/new", session ? { session } : {});
+      current.ok();
+    }
+
+    current = step("Writing NickelDrop to the Kobo…");
+    await writeFile(state.root, [".adds", "nickeldrop", "nickeldrop"], data.program);
+    if (fresh) {
+      await writeFile(state.root, [".adds", "nickeldrop", "setup.json"], JSON.stringify({
+        relay: state.relay, device_id: state.result.device_id, setup_token: state.result.setup_token,
+      }));
+    }
+    // NickelMenu items from earlier versions (NickelDrop now works through its add-on only).
+    for (const name of ["nickeldrop", "rbsync", "rbsync_links"]) {
+      await removeFile(state.root, [".adds", "nm", name]);
+    }
+    current.ok();
+    if (withMod) {
+      const target = state.modFile.target;
+      current = step(`Writing the add-on (.kobo/${target})…`);
+      await writeFile(state.root, [".kobo", target], data.mod);
+      current.ok();
+    }
+    if (connect) {
+      current = step("Connecting this browser…");
+      await saveSession({
+        relay: state.relay, device_id: state.result.device_id, session_id: state.result.session_id, name,
+        key: key.privateKey, created: Date.now(),
+      });
+      current.ok();
+    }
+  } catch (e) {
+    current?.bad();
+    showError(e.message || String(e));
+    const again = document.createElement("li");
+    const b = document.createElement("button");
+    b.textContent = "Back";
+    b.addEventListener("click", () => { showError(""); show("options"); });
+    again.append(b);
+    $("progress").append(again);
+    return;
+  }
+
+  doneSteps({ fresh, withMod, connect });
+  if (fresh) {
+    $("recovery-code").textContent = state.result.recovery_code;
+    show("recovery");
+  } else {
+    show("done");
+  }
+}
+
+// ------------------------------------------------------------------ 4. recovery code, 5. done
+
+function downloadCode() {
+  const text = `NickelDrop recovery code\n\n${state.result.recovery_code}\n\nE-reader: ${state.result.device_id}\nRelay: ${state.relay}\n\n` +
+    "Keep this private. It takes the e-reader's NickelDrop account back and disconnects everything.\n";
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], { type: "text/plain" }));
+  a.download = "NickelDrop recovery code.txt";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+}
+
+async function copyCode() {
+  try {
+    await navigator.clipboard.writeText(state.result.recovery_code);
+    $("copy-code").textContent = "Copied";
+  } catch {
+    showError("Couldn't copy. Select the code and copy it by hand.");
+  }
+}
+
+function doneSteps({ fresh, withMod, connect }) {
+  const steps = ["Eject the Kobo safely (in the computer's file manager), then unplug it."];
+  if (withMod) steps.push("It installs the add-on and restarts. That takes a minute.");
+  steps.push(fresh
+    ? "Turn on Wi-Fi on the Kobo. Within a minute or so, NickelDrop finishes setting itself up."
+    : "Turn on Wi-Fi on the Kobo.");
+  steps.push("Open NickelDrop from the More menu to see what's connected, or to connect another browser or app with a code.");
+  const ol = $("done-steps");
+  ol.textContent = "";
+  for (const s of steps) {
+    const li = document.createElement("li");
+    li.textContent = s;
+    ol.append(li);
+  }
+  $("done-note").textContent = connect
+    ? `This browser is connected as "${$("browser-name").value.trim() || browserName()}". What you send waits on the relay until the Kobo collects it.`
+    : "";
+}
+
+// ------------------------------------------------------------------ start
+
+if (!("showDirectoryPicker" in window) || !window.isSecureContext) {
+  show("unsupported");
+  document.querySelector(".steps").hidden = true;
+} else {
+  $("choose").addEventListener("click", choose);
+  $("install").addEventListener("click", install);
+  $("connect-browser").addEventListener("change", updateOptions);
+  for (const r of document.querySelectorAll("input[name=account]")) r.addEventListener("change", updateOptions);
+  for (const r of document.querySelectorAll("input[name=relay]")) r.addEventListener("change", chooseRelay);
+  $("community-list").addEventListener("change", chooseRelay);
+  $("own-url").addEventListener("change", chooseRelay);
+  $("download-code").addEventListener("click", downloadCode);
+  $("copy-code").addEventListener("click", copyCode);
+  $("saved").addEventListener("change", () => { $("recovery-done").disabled = !$("saved").checked; });
+  $("recovery-done").addEventListener("click", () => show("done"));
+  show("connect");
+}

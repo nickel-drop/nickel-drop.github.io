@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Install NickelDrop</title>
+<link rel="stylesheet" href="install.css">
+<script type="module" src="install.js"></script>
+</head>
+<body>
+<main>
+  <header>
+    <h1>NickelDrop</h1>
+    <p class="lead">Send books and links to your Kobo from any browser. This page installs NickelDrop on the Kobo and gives it an account of its own on a relay.</p>
+  </header>
+
+  <ol class="steps" aria-label="Steps">
+    <li data-step="connect" class="current">Connect</li>
+    <li data-step="options">Choose</li>
+    <li data-step="install">Install</li>
+    <li data-step="recovery">Recovery code</li>
+    <li data-step="done">Done</li>
+  </ol>
+
+  <p id="error" class="error" role="alert" hidden></p>
+
+  <section id="step-unsupported" hidden>
+    <h2>This browser can't write to the Kobo</h2>
+    <p>Open this page in Chrome or Edge on a computer (Windows, macOS, Linux or ChromeOS). They let a page write to a drive you choose; other browsers don't.</p>
+  </section>
+
+  <section id="step-connect">
+    <h2>Connect your Kobo</h2>
+    <ol class="plain">
+      <li>Plug the Kobo into this computer with a USB cable.</li>
+      <li>On the Kobo, tap <b>Connect</b>.</li>
+      <li>Choose the Kobo's drive (usually called <b>KOBOeReader</b>). The browser asks you to allow this page to change it.</li>
+    </ol>
+    <button id="choose" class="primary">Choose the Kobo's drive</button>
+    <p class="small">Only the drive you choose is shared with this page, and only while it's open.</p>
+  </section>
+
+  <section id="step-options" hidden>
+    <h2>Your Kobo</h2>
+    <dl class="facts">
+      <dt>Firmware</dt><dd id="firmware"></dd>
+      <dt>NickelDrop</dt><dd id="current"></dd>
+    </dl>
+
+    <fieldset id="account-choice" hidden>
+      <legend>This Kobo already has NickelDrop</legend>
+      <label class="choice"><input type="radio" name="account" value="update" checked>
+        <span><b>Update it</b><br><span class="small">New program and add-on. Connected browsers and apps stay connected.</span></span></label>
+      <label class="choice"><input type="radio" name="account" value="new">
+        <span><b>Set it up again</b><br><span class="small">A new account for this Kobo. Everything connected to the old one stops working, and things waiting for it are lost.</span></span></label>
+    </fieldset>
+
+    <fieldset id="relay-choice">
+      <legend>Relay</legend>
+      <p class="small">The relay passes books and links to the Kobo, and keeps them until it collects them.</p>
+      <label class="choice"><input type="radio" name="relay" value="official" checked>
+        <span><b>Official relay</b><br><span class="small" id="official-url"></span></span></label>
+      <label class="choice"><input type="radio" name="relay" value="community" id="community-radio">
+        <span><b>A community relay</b><br><span class="small">Run by someone else, listed in the NickelDrop repository.</span>
+          <select id="community-list"></select></span></label>
+      <label class="choice"><input type="radio" name="relay" value="own">
+        <span><b>Your own relay</b><br><span class="small">One you run yourself (see the repository for how).</span>
+          <input type="url" id="own-url" placeholder="https://relay.example.com" autocomplete="off" spellcheck="false"></span></label>
+      <p class="small" id="relay-status" aria-live="polite"></p>
+      <p class="small">Whoever runs a relay can see what passes through it. Choose one you trust.</p>
+    </fieldset>
+    <p class="small" id="relay-kept" hidden></p>
+
+    <div class="addon" id="mod-row">
+      <b id="mod-title">The NickelDrop add-on</b>
+      <p class="small">It runs inside the Kobo's reading app: it collects books and links while Wi-Fi is on, and adds NickelDrop to the More menu. The Kobo restarts once to install it.</p>
+      <p class="small" id="mod-note"></p>
+    </div>
+
+    <label class="choice" id="browser-row"><input type="checkbox" id="connect-browser" checked>
+      <span><b>Connect this browser too</b><br><span class="small">So you can send from it right away. You can remove it later on the Kobo.</span></span></label>
+    <label class="field" id="name-row">Name for this browser
+      <input type="text" id="browser-name" maxlength="80" autocomplete="off"></label>
+
+    <button id="install" class="primary">Install</button>
+  </section>
+
+  <section id="step-install" hidden>
+    <h2>Installing</h2>
+    <ul id="progress" class="progress"></ul>
+  </section>
+
+  <section id="step-recovery" hidden>
+    <h2>Save the recovery code</h2>
+    <p>If the Kobo is lost, reset or set up again, this code lets you take its account back and disconnect everything. <b>It's shown only now.</b> Anyone who has it can do the same, so keep it somewhere private: a password manager, or printed.</p>
+    <p class="code" id="recovery-code"></p>
+    <div class="buttons">
+      <button id="download-code">Download as a file</button>
+      <button id="copy-code">Copy</button>
+    </div>
+    <label class="choice"><input type="checkbox" id="saved">
+      <span>I've saved the recovery code</span></label>
+    <button id="recovery-done" class="primary" disabled>Continue</button>
+  </section>
+
+  <section id="step-done" hidden>
+    <h2>Almost there</h2>
+    <ol class="plain" id="done-steps"></ol>
+    <p class="small" id="done-note"></p>
+  </section>
+
+  <footer>
+    <p class="small"><span id="version"></span> Files are checked against their SHA-256 before they're written.
+      <a href="https://github.com/blobcatz/nickeldrop">Source and licences</a></p>
+  </footer>
+</main>
+</body>
+</html>
