@@ -13,7 +13,8 @@
 //  5. The recovery code is shown once. This browser's private key stays in this browser
 //     (IndexedDB, not extractable), for sending.
 
-const $ = (id) => document.getElementById(id);
+import { $, relayOrigin, browserName, saveSession, newSessionKey } from "./common.js";
+
 const state = {
   relay: "",         // the relay this install uses (an origin, no path)
   relays: null,      // relays.json: {official: {url, name}, community: [{url, name, operator}]}
@@ -22,11 +23,34 @@ const state = {
   blocked: "",       // why the add-on can't be installed, if it can't
   root: null,        // the Kobo's drive
   firmware: "",
+  model: "",         // "Kobo Clara Colour", from .kobo/version
   hasAccount: false, // device.json or setup.json on the Kobo
   modInstalled: "",  // "<version> <firmware>" from .adds/nickeldrop/mod-installed
   manifest: null,
   result: null,      // from /d/new
 };
+
+// Kobo product ids, the last three digits of the last field of .kobo/version (from
+// pgaskin/koboutils). The Kobo program has the same list, and tells the relay itself too.
+const KOBO_MODELS = {
+  310: "Kobo Touch", 320: "Kobo Touch", 330: "Kobo Glo", 340: "Kobo Mini", 350: "Kobo Aura HD",
+  360: "Kobo Aura", 370: "Kobo Aura H2O", 371: "Kobo Glo HD", 372: "Kobo Touch 2.0", 373: "Kobo Aura ONE",
+  374: "Kobo Aura H2O", 375: "Kobo Aura", 376: "Kobo Clara HD", 377: "Kobo Forma", 378: "Kobo Aura H2O",
+  379: "Kobo Aura", 380: "Kobo Forma", 381: "Kobo Aura ONE", 382: "Kobo Nia", 383: "Kobo Sage",
+  384: "Kobo Libra H2O", 386: "Kobo Clara 2E", 387: "Kobo Elipsa", 388: "Kobo Libra 2", 389: "Kobo Elipsa 2E",
+  390: "Kobo Libra Colour", 391: "Kobo Clara BW", 393: "Kobo Clara Colour",
+};
+
+function modelFrom(version) {
+  const id = version.trim().split(",").pop() || "";
+  return KOBO_MODELS[id.slice(-3)] || "";
+}
+
+// "24 hours", "30 days": how long a relay keeps what's sent (older relays only say days).
+function keptText(limits) {
+  const h = limits.keep_hours || (limits.keep_days || 0) * 24;
+  return h >= 48 && h % 24 === 0 ? `${h / 24} days` : `${h} hours`;
+}
 
 // ------------------------------------------------------------------ small helpers
 
@@ -125,13 +149,6 @@ async function removeFile(root, path) {
   }
 }
 
-function browserName() {
-  const ua = navigator.userAgent;
-  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Vivaldi/.test(ua) ? "Vivaldi" : /Chrome\//.test(ua) ? "Chrome" : "Browser";
-  const os = /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "macOS" : /CrOS/.test(ua) ? "ChromeOS" : /Android/.test(ua) ? "Android" : /Linux/.test(ua) ? "Linux" : "";
-  return os ? `${browser} on ${os}` : browser;
-}
-
 async function relayCall(path, body) {
   let res;
   try {
@@ -142,21 +159,6 @@ async function relayCall(path, body) {
   const out = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(out.error || `The relay answered ${res.status}.`);
   return out;
-}
-
-// This browser's sessions, kept for sending (step 4 of the work: the web app reads them).
-function saveSession(session) {
-  return new Promise((resolve, reject) => {
-    const open = indexedDB.open("nickeldrop", 1);
-    open.onupgradeneeded = () => open.result.createObjectStore("sessions", { keyPath: "device_id" });
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const tx = open.result.transaction("sessions", "readwrite");
-      tx.objectStore("sessions").put(session);
-      tx.oncomplete = () => resolve();
-      tx.onerror = () => reject(tx.error);
-    };
-  });
 }
 
 // ------------------------------------------------------------------ progress list
@@ -193,6 +195,7 @@ async function choose() {
   }
   state.root = root;
   state.firmware = version.trim().split(",")[2] || "";
+  state.model = modelFrom(version);
   state.hasAccount = (await exists(root, [".adds", "nickeldrop", "device.json"])) || (await exists(root, [".adds", "nickeldrop", "setup.json"]));
   state.modInstalled = ((await readText(root, [".adds", "nickeldrop", "mod-installed"])) || "").trim();
   state.existingRelay = "";
@@ -304,21 +307,6 @@ function updateInstall() {
 
 // ------------------------------------------------------------------ the relay
 
-// The relay's origin, or null: https only (http on this computer, for testing), and no path.
-function relayOrigin(text) {
-  const t = String(text || "").trim();
-  let u;
-  try {
-    u = new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(t) ? t : "https://" + t);
-  } catch {
-    return null;
-  }
-  const local = u.hostname === "localhost" || u.hostname === "127.0.0.1" || u.hostname === "[::1]";
-  if (u.protocol !== "https:" && !(u.protocol === "http:" && local)) return null;
-  if ((u.pathname !== "/" && u.pathname !== "") || u.search || u.hash || u.username || u.password) return null;
-  return u.origin;
-}
-
 function fillRelays() {
   const r = state.relays;
   $("official-url").textContent = `${r.official.name} (${new URL(r.official.url).host})`;
@@ -365,7 +353,7 @@ async function chooseRelay() {
   if (!info.open) return say(`${info.name || host} isn't taking new e-readers. Choose another relay.`, "bad");
   const mb = Math.floor((info.limits?.max_file || 0) / 1048576);
   say(`✓ ${info.name || host}${info.operator ? `, run by ${info.operator}` : ""}.` +
-    (mb ? ` Books up to ${mb} MB, kept ${info.limits.keep_days} days until collected.` : ""), "ok");
+    (mb ? ` Books up to ${mb} MB, kept ${keptText(info.limits)} until collected.` : ""), "ok");
   state.relay = origin;
   state.relayInfo = info;
   updateInstall();
@@ -405,11 +393,11 @@ async function install() {
       current = step("Making this Kobo's account…");
       let session;
       if (connect) {
-        key = await crypto.subtle.generateKey({ name: "Ed25519" }, false, ["sign", "verify"]);
-        const pub = new Uint8Array(await crypto.subtle.exportKey("raw", key.publicKey));
-        session = { pub: btoa(String.fromCharCode(...pub)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""), name, kind: "browser" };
+        const made = await newSessionKey();
+        key = made.key;
+        session = { pub: made.pub, name, kind: "browser" };
       }
-      state.result = await relayCall("/d/new", session ? { session } : {});
+      state.result = await relayCall("/d/new", { ...(session ? { session } : {}), model: state.model || undefined });
       current.ok();
     }
 
@@ -435,7 +423,7 @@ async function install() {
       current = step("Connecting this browser…");
       await saveSession({
         relay: state.relay, device_id: state.result.device_id, session_id: state.result.session_id, name,
-        key: key.privateKey, created: Date.now(),
+        key: key.privateKey, created: Date.now(), device_model: state.model,
       });
       current.ok();
     }

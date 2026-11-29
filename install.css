@@ -60,3 +60,8 @@ footer { margin-top: 20px; }
 #relay-status.ok { color: var(--good); }
 #relay-status.bad { color: var(--bad); }
 a { color: inherit; }
+.back { margin: 0 0 10px; font-size: 14px; }
+.back a { color: var(--muted); text-decoration: none; }
+.back a:hover { text-decoration: underline; }
+a.button { display: inline-block; text-decoration: none; font: inherit; padding: 9px 18px; border-radius: 8px; border: 1px solid var(--ink); }
+a.button.primary { background: var(--ink); color: var(--paper); }

@@ -5,115 +5,252 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<title>Install NickelDrop</title>
-<link rel="stylesheet" href="install.css">
-<script type="module" src="install.js"></script>
+<meta name="description" content="Send books and links to your Kobo from any browser.">
+<title>NickelDrop: send books and links to your Kobo</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="home.css">
+<script type="module" src="app.js"></script>
 </head>
 <body>
+<header class="topbar">
+  <a class="brand" href="./"><img src="favicon.svg" width="26" height="26" alt="">NickelDrop</a>
+  <nav aria-label="Site">
+    <a href="#how">How it works</a>
+    <a href="#faq">Questions</a>
+    <a href="https://github.com/nickel-drop/nickel-drop.github.io">GitHub</a>
+    <a class="button small-button" href="install.html">Install</a>
+  </nav>
+</header>
 <main>
-  <header>
-    <h1>NickelDrop</h1>
-    <p class="lead">Send books and links to your Kobo from any browser. This page installs NickelDrop on the Kobo and gives it an account of its own on a relay.</p>
-  </header>
 
-  <ol class="steps" aria-label="Steps">
-    <li data-step="connect" class="current">Connect</li>
-    <li data-step="options">Choose</li>
-    <li data-step="install">Install</li>
-    <li data-step="recovery">Recovery code</li>
-    <li data-step="done">Done</li>
-  </ol>
+  <!-- Not connected: what it is, and the way in. The Kobo on the left follows the steps. -->
+  <section class="hero" id="hero" data-panel="intro">
+    <div class="shot">
+      <div class="kobo">
+        <img class="kobo-screen" src="kobo-screen.png" width="1072" height="1448"
+          alt="The NickelDrop screen on a Kobo Clara Colour: one connected browser, a link waiting to be opened, a book on its way, and a button to connect a browser or app.">
+        <!-- the Kobo's code page (drawn to match NickelDrop on the Kobo) -->
+        <div class="kobo-ui kobo-code" aria-hidden="true">
+          <div class="ku-head"><span class="ku-back">←</span><span class="ku-title">Connect a browser or app</span></div>
+          <div class="ku-page">
+            <p class="ku-intro">Type this code in the browser or app you want to connect</p>
+            <div class="ku-code">K7QM-2XPA</div>
+            <p class="ku-intro">Works once · 5 minutes left</p>
+            <ol class="ku-steps">
+              <li>Open NickelDrop in the browser or app, and choose to connect with a code.</li>
+              <li>Type the code.</li>
+              <li>This Kobo asks you to allow it. Nothing connects without that.</li>
+            </ol>
+          </div>
+          <div class="ku-foot"><span class="ku-btn">Cancel code</span></div>
+        </div>
+        <!-- the question the Kobo asks -->
+        <div class="kobo-ui kobo-allow" aria-hidden="true">
+          <div class="ku-dialog">
+            <b class="ku-dtitle">Allow “<span id="allow-name">Chrome on Windows</span>”?</b>
+            <p>A web browser typed this Kobo's code and wants to send to it.</p>
+            <p>If that wasn't you, just now, refuse it.</p>
+            <div class="ku-dbtns"><span class="ku-btn">Refuse</span><span class="ku-btn ku-primary">Allow</span></div>
+          </div>
+        </div>
+        <!-- and its notice once allowed -->
+        <div class="kobo-ui kobo-done" aria-hidden="true">
+          <div class="ku-toast"><b>Connected</b><span>It can send to this Kobo now.</span></div>
+        </div>
+        <span class="kobo-logo" aria-hidden="true">kobo</span>
+      </div>
+    </div>
 
-  <p id="error" class="error" role="alert" hidden></p>
+    <div class="pitch">
+      <div id="intro">
+        <h1>Drop to your Kobo with ease</h1>
+        <p class="lead">Send books and links to your Kobo from any browser, on your computer or your phone. They arrive by themselves the next time its Wi-Fi is on.</p>
+        <div class="buttons">
+          <button id="connect" class="primary">Connect</button>
+          <a class="button" href="install.html">Install</a>
+        </div>
+        <p class="small">New here? <b>Install</b> NickelDrop on the Kobo once, with a USB cable. Then <b>Connect</b> any browser with a code the Kobo shows.</p>
+      </div>
 
-  <section id="step-unsupported" hidden>
-    <h2>This browser can't write to the Kobo</h2>
-    <p>Open this page in Chrome or Edge on a computer (Windows, macOS, Linux or ChromeOS). They let a page write to a drive you choose; other browsers don't.</p>
+      <ol class="stepper" id="stepper" aria-label="Connecting" hidden>
+        <li data-step="1">Open NickelDrop</li>
+        <li data-step="2">Connect a browser</li>
+        <li data-step="3">Type the code</li>
+        <li data-step="4">Allow it</li>
+      </ol>
+
+      <form id="connect-form" hidden novalidate>
+        <h2>Type the code from your Kobo</h2>
+        <p class="small">On the Kobo, open <b>More</b> → <b>NickelDrop</b> → <b>Connect a browser or app</b>.</p>
+        <div class="code-boxes" id="code-boxes" role="group" aria-label="Code from the Kobo">
+          <input aria-label="Character 1 of 8"><input aria-label="Character 2 of 8"><input aria-label="Character 3 of 8"><input aria-label="Character 4 of 8"><span class="dash" aria-hidden="true">–</span><input aria-label="Character 5 of 8"><input aria-label="Character 6 of 8"><input aria-label="Character 7 of 8"><input aria-label="Character 8 of 8">
+        </div>
+        <label class="field">Name for this browser, as the Kobo shows it
+          <input id="name" maxlength="80" autocomplete="off"></label>
+        <div class="field">
+          <span id="relay-label">Relay</span>
+          <div class="pills" role="radiogroup" aria-labelledby="relay-label">
+            <label class="pill"><input type="radio" name="relay" value="official" checked><span>Official relay</span></label>
+            <label class="pill"><input type="radio" name="relay" value="other"><span>Another relay</span></label>
+          </div>
+          <p class="small relay-note" id="relay-note"></p>
+          <input type="url" id="relay-url" placeholder="https://relay.example.com" autocomplete="off" spellcheck="false" aria-label="Relay address" hidden>
+        </div>
+        <p id="connect-error" class="error" role="alert" hidden></p>
+        <div class="buttons">
+          <button id="connect-go" class="primary" type="submit">Connect</button>
+          <button id="connect-cancel" type="button">Cancel</button>
+        </div>
+      </form>
+
+      <div id="connect-wait" hidden>
+        <h2>Tap Allow on your Kobo</h2>
+        <p>Your Kobo is asking whether to allow <b id="wait-name"></b>. It shows the question by itself while its Wi-Fi is on.</p>
+        <p class="small waiting" aria-live="polite" id="wait-status">Waiting for the Kobo…</p>
+        <p class="small">Nothing after a minute? Open NickelDrop on the Kobo.</p>
+        <div class="buttons"><button id="wait-cancel" type="button">Cancel</button></div>
+      </div>
+
+      <div id="connect-done" hidden>
+        <h2>Connected <span class="tick" aria-hidden="true">✓</span></h2>
+        <p>This browser can send to your Kobo now. Opening the sender…</p>
+      </div>
+    </div>
   </section>
 
-  <section id="step-connect">
-    <h2>Connect your Kobo</h2>
-    <ol class="plain">
-      <li>Plug the Kobo into this computer with a USB cable.</li>
-      <li>On the Kobo, tap <b>Connect</b>.</li>
-      <li>Choose the Kobo's drive (usually called <b>KOBOeReader</b>). The browser asks you to allow this page to change it.</li>
+  <!-- Connected: the sender -->
+  <section class="sender" id="sender" hidden>
+    <header class="sender-head">
+      <div class="kobo-id">
+        <div>
+          <div class="kobo-title" id="kobo-title">
+            <h1 id="kobo-name">Your Kobo</h1>
+            <button type="button" class="icon-btn rename-btn" id="rename-btn" aria-label="Rename this Kobo" title="Rename">
+              <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
+            </button>
+          </div>
+          <form class="rename-form" id="rename-form" hidden>
+            <input id="rename-input" maxlength="40" autocomplete="off" spellcheck="false" aria-label="Name for this Kobo">
+            <button type="submit" class="primary">Save</button>
+            <button type="button" id="rename-cancel">Cancel</button>
+          </form>
+          <p class="small" id="sender-sub"></p>
+        </div>
+      </div>
+      <div class="head-right">
+        <div class="menu">
+          <button type="button" class="icon-btn" id="menu-btn" aria-haspopup="menu" aria-expanded="false" aria-label="More">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg>
+          </button>
+          <div class="menu-pop" id="menu" role="menu" hidden>
+            <p class="menu-info" id="menu-relay"></p>
+            <button type="button" role="menuitem" id="rename-item">Rename this Kobo</button>
+            <button type="button" role="menuitem" id="connect-another">Connect another Kobo</button>
+            <button type="button" role="menuitem" id="disconnect" class="danger">Disconnect this browser</button>
+          </div>
+        </div>
+      </div>
+    </header>
+    <label class="field" id="kobo-row" hidden>Sending to
+      <select id="kobo-pick"></select></label>
+    <p id="sender-notice" class="notice" hidden></p>
+    <p id="sender-error" class="error" role="alert" hidden></p>
+
+    <label class="drop" id="drop" for="files">
+      <svg class="drop-art" viewBox="0 0 96 64" width="96" height="64" aria-hidden="true">
+        <rect x="14" y="14" width="22" height="44" rx="2.5"/><rect x="37" y="8" width="18" height="50" rx="2.5"/>
+        <rect x="58" y="16" width="20" height="42" rx="2.5" transform="rotate(8 68 37)"/>
+        <path d="M18 22h14M18 26h10M41 16h10M41 20h7"/><path d="M6 58h84"/>
+      </svg>
+      <b id="drop-title">Drop books here</b>
+      <span>or <u>choose files</u></span>
+      <span class="small" id="drop-note">EPUB, KEPUB, PDF, MOBI, CBZ, CBR, TXT, HTML or RTF.</span>
+      <input type="file" id="files" multiple hidden>
+    </label>
+
+    <form id="link-form" class="link-bar" novalidate>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <input type="url" id="link-url" placeholder="Paste a link to read on the Kobo" autocomplete="off" spellcheck="false" aria-label="Link">
+      <button class="primary" type="submit" id="link-send">Send</button>
+    </form>
+    <div class="link-extra">
+      <p class="link-preview" id="link-preview" aria-live="polite" hidden></p>
+      <div class="link-as">
+        <div class="pills pills-small" role="radiogroup" aria-label="Send the link as">
+          <label class="pill"><input type="radio" name="link-as" value="link" checked><span>Link</span></label>
+          <label class="pill"><input type="radio" name="link-as" value="article"><span>Article</span></label>
+        </div>
+        <span class="small" id="link-as-note">Shows up on the Kobo, to open in its browser.</span>
+      </div>
+    </div>
+
+    <div class="sent-head"><h2>Sent</h2><span class="small" id="sent-count"></span></div>
+    <ul class="sent" id="sent"></ul>
+    <div class="empty" id="sent-empty" hidden>
+      <p><b>Nothing sent yet</b></p>
+      <p class="small">Books go to the <b>Sent from PC</b> folder in the Kobo's library. Links show up on the Kobo, to open in its browser.</p>
+    </div>
+  </section>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <section class="about" id="how">
+    <h2>How it works</h2>
+    <ol class="how">
+      <li><b>Install it once.</b> Plug the Kobo into a computer, open the <a href="install.html">installer</a> in Chrome or Edge, and it writes NickelDrop to the Kobo. NickelDrop gets an account of its own on a relay, a small server that holds what you send until the Kobo collects it.</li>
+      <li><b>Connect a browser.</b> On the Kobo, NickelDrop shows a code. Type it here, then tap <b>Allow</b> on the Kobo. Only the browsers and apps you allowed can send to it, and you can remove any of them on the Kobo.</li>
+      <li><b>Send.</b> Drop a book or paste a link. The Kobo picks it up in the background while its Wi-Fi is on: books go straight into the library, and links pop up to open in the Kobo's browser.</li>
     </ol>
-    <button id="choose" class="primary">Choose the Kobo's drive</button>
-    <p class="small">Only the drive you choose is shared with this page, and only while it's open.</p>
   </section>
 
-  <section id="step-options" hidden>
-    <h2>Your Kobo</h2>
-    <dl class="facts">
-      <dt>Firmware</dt><dd id="firmware"></dd>
-      <dt>NickelDrop</dt><dd id="current"></dd>
-    </dl>
-
-    <fieldset id="account-choice" hidden>
-      <legend>This Kobo already has NickelDrop</legend>
-      <label class="choice"><input type="radio" name="account" value="update" checked>
-        <span><b>Update it</b><br><span class="small">New program and add-on. Connected browsers and apps stay connected.</span></span></label>
-      <label class="choice"><input type="radio" name="account" value="new">
-        <span><b>Set it up again</b><br><span class="small">A new account for this Kobo. Everything connected to the old one stops working, and things waiting for it are lost.</span></span></label>
-    </fieldset>
-
-    <fieldset id="relay-choice">
-      <legend>Relay</legend>
-      <p class="small">The relay passes books and links to the Kobo, and keeps them until it collects them.</p>
-      <label class="choice"><input type="radio" name="relay" value="official" checked>
-        <span><b>Official relay</b><br><span class="small" id="official-url"></span></span></label>
-      <label class="choice"><input type="radio" name="relay" value="community" id="community-radio">
-        <span><b>A community relay</b><br><span class="small">Run by someone else, listed in the NickelDrop repository.</span>
-          <select id="community-list"></select></span></label>
-      <label class="choice"><input type="radio" name="relay" value="own">
-        <span><b>Your own relay</b><br><span class="small">One you run yourself (see the repository for how).</span>
-          <input type="url" id="own-url" placeholder="https://relay.example.com" autocomplete="off" spellcheck="false"></span></label>
-      <p class="small" id="relay-status" aria-live="polite"></p>
-      <p class="small">Whoever runs a relay can see what passes through it. Choose one you trust.</p>
-    </fieldset>
-    <p class="small" id="relay-kept" hidden></p>
-
-    <div class="addon" id="mod-row">
-      <b id="mod-title">The NickelDrop add-on</b>
-      <p class="small">It runs inside the Kobo's reading app: it collects books and links while Wi-Fi is on, and adds NickelDrop to the More menu. The Kobo restarts once to install it.</p>
-      <p class="small" id="mod-note"></p>
-    </div>
-
-    <label class="choice" id="browser-row"><input type="checkbox" id="connect-browser" checked>
-      <span><b>Connect this browser too</b><br><span class="small">So you can send from it right away. You can remove it later on the Kobo.</span></span></label>
-    <label class="field" id="name-row">Name for this browser
-      <input type="text" id="browser-name" maxlength="80" autocomplete="off"></label>
-
-    <button id="install" class="primary">Install</button>
-  </section>
-
-  <section id="step-install" hidden>
-    <h2>Installing</h2>
-    <ul id="progress" class="progress"></ul>
-  </section>
-
-  <section id="step-recovery" hidden>
-    <h2>Save the recovery code</h2>
-    <p>If the Kobo is lost, reset or set up again, this code lets you take its account back and disconnect everything. <b>It's shown only now.</b> Anyone who has it can do the same, so keep it somewhere private: a password manager, or printed.</p>
-    <p class="code" id="recovery-code"></p>
-    <div class="buttons">
-      <button id="download-code">Download as a file</button>
-      <button id="copy-code">Copy</button>
-    </div>
-    <label class="choice"><input type="checkbox" id="saved">
-      <span>I've saved the recovery code</span></label>
-    <button id="recovery-done" class="primary" disabled>Continue</button>
-  </section>
-
-  <section id="step-done" hidden>
-    <h2>Almost there</h2>
-    <ol class="plain" id="done-steps"></ol>
-    <p class="small" id="done-note"></p>
+  <section class="about faq" id="faq">
+    <h2>Questions</h2>
+    <details>
+      <summary>Which Kobos work?</summary>
+      <p>Kobos with firmware 4.23 up to 5.0, or 5.18 and later. Firmware 6 is a preview: it has been tested on a Kobo Clara Colour with firmware 6.0. On other firmware it hasn't been tested yet, so the installer asks you to be cautious. You'll find the firmware under Settings → Device information.</p>
+    </details>
+    <details>
+      <summary>What do I need to send?</summary>
+      <p>Any up-to-date browser: Chrome, Edge, Firefox or Safari, on a computer or a phone. Only installing needs Chrome or Edge on a computer, since they're the browsers that let a page write to the Kobo's drive.</p>
+    </details>
+    <details>
+      <summary>Which books can I send?</summary>
+      <p>Anything the Kobo opens: EPUB, KEPUB, PDF, MOBI, CBZ and CBR comics, TXT, HTML and RTF. Books land in the <b>Sent from PC</b> folder and show up in the library. The official relay takes books up to 50 MB each.</p>
+    </details>
+    <details>
+      <summary>How long does it take to arrive?</summary>
+      <p>The Kobo checks when its Wi-Fi comes on, then every few minutes while it stays on. Until then, what you send waits on the relay for 24 hours; the <b>Sent</b> list here shows how long is left, and whether it arrived. Anything not collected by then is removed, so send it again once the Kobo's Wi-Fi is on.</p>
+    </details>
+    <details>
+      <summary>Are there any limits?</summary>
+      <p>The official relay is free and shared by everyone who uses it, so it keeps things small:</p>
+      <ul>
+        <li>Books up to 50 MB each.</li>
+        <li>Up to 100 MB, or 25 books and links, waiting for each Kobo at a time. What the Kobo has collected doesn't count.</li>
+        <li>24 hours for the Kobo to collect what you send. After that it's removed, and the <b>Sent</b> list says so.</li>
+        <li>A set number of new Kobos a day. If it's reached, the installer asks you to try again the next day.</li>
+      </ul>
+      <p>A relay of your own can have its own limits. Setting one up is technical for now; we're working on making it easier.</p>
+    </details>
+    <details>
+      <summary>Is it private?</summary>
+      <p>Every request is signed with a key that stays in your browser, and only browsers you allowed on the Kobo can send to it. But the relay can see what passes through it, and the books and links you send sit on it until the Kobo collects them. End-to-end encryption, so that only the Kobo can read them, is planned. Until then, choose a relay you trust: the installer lets you pick the official relay, a community one, or your own.</p>
+    </details>
+    <details>
+      <summary>What does it change on my Kobo?</summary>
+      <p>It adds a small program in <code>.adds/nickeldrop</code> and an add-on to the Kobo's reading app, which puts <b>NickelDrop</b> in the More menu. Your books and settings aren't touched. To remove the add-on, make an empty file named <code>uninstall-mod</code> in <code>.adds/nickeldrop</code> and restart the Kobo.</p>
+    </details>
+    <details>
+      <summary>How do I disconnect a browser?</summary>
+      <p>On the Kobo, open NickelDrop and tap <b>Remove</b> next to it. Or, in that browser, use <b>Disconnect this browser</b> on this page.</p>
+    </details>
+    <details>
+      <summary>Is this made by Kobo?</summary>
+      <p>No. NickelDrop is an independent project, not made or endorsed by Rakuten Kobo. Use it at your own risk, and back up your books before installing.</p>
+    </details>
   </section>
 
   <footer>
-    <p class="small"><span id="version"></span> Files are checked against their SHA-256 before they're written.
-      <a href="https://github.com/nickel-drop/nickel-drop.github.io">Source and licences</a></p>
+    <p class="small"><a href="https://github.com/nickel-drop/nickel-drop.github.io">Source and licences</a> · <a href="https://github.com/nickel-drop/nickel-drop.github.io/issues">Report a problem</a></p>
   </footer>
 </main>
 </body>
