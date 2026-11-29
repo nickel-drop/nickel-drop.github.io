@@ -1,4 +1,5 @@
 {
- "official": { "name": "NickelDrop official relay", "url": "https://remote-browser-relay.blobcat.workers.dev" },
- "community": []
+ "official": { "name": "NickelDrop official relay", "url": "https://nickeldrop-relay.blobcat.workers.dev" },
+ "community": [],
+ "moved": { "https://remote-browser-relay.blobcat.workers.dev": "https://nickeldrop-relay.blobcat.workers.dev" }
 }

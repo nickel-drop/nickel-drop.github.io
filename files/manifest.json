@@ -1,12 +1,12 @@
 {
  "version": "0.4.1",
- "built": "2026-11-29T16:54:27.107Z",
+ "built": "2026-11-29T17:13:40.865Z",
  "files": [
   {
    "name": "nickeldrop",
    "role": "program",
    "size": 7143584,
-   "sha256": "0f29fa678adc132a1ee20a8aae10277eacf9f3ed3376fe52320bbffe799bfbef"
+   "sha256": "3e65098f7425b112d1e9e08ef3635cbd6cd71a4c3b394fd5a8706f02b2a0be71"
   },
   {
    "name": "nickeldrop-Kobo.tgz",

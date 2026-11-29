@@ -286,8 +286,13 @@ function updateOptions() {
   if (fresh) {
     chooseRelay();
   } else {
-    $("relay-kept").textContent = `Relay: ${new URL(state.existingRelay).host} (stays the same).`;
-    state.relay = state.existingRelay;
+    // A relay that moved to a new address (same relay, same data): the Kobo's program changes its
+    // settings to the new address when it next runs.
+    const moved = relayOrigin(state.relays.moved?.[state.existingRelay]);
+    state.relay = moved || state.existingRelay;
+    $("relay-kept").textContent = moved
+      ? `Relay: ${new URL(moved).host} (it moved from ${new URL(state.existingRelay).host}; the Kobo follows it).`
+      : `Relay: ${new URL(state.existingRelay).host} (stays the same).`;
     state.relayInfo = { kept: true };
     updateInstall();
   }
