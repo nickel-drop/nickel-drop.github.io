@@ -31,6 +31,18 @@ export function relayOrigin(text) {
   return u.origin;
 }
 
+// The official relays' addresses, from relays.json: {official: {urls: [...]}} (older lists had one url).
+export function officialRelays(relays) {
+  const o = relays?.official || {};
+  return [...new Set((o.urls || [o.url]).map(relayOrigin).filter(Boolean))];
+}
+
+// A relay that takes no more new e-readers today (GET /d/info's load; older relays don't say).
+export function fullToday(info) {
+  const l = info?.load;
+  return !!l && l.new_per_day > 0 && l.new_today >= l.new_per_day;
+}
+
 // GET /d/info: {app, api, name, operator, contact, open, limits}, or an Error saying what's wrong.
 export async function relayInfo(origin) {
   const host = new URL(origin).host;

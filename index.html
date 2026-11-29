@@ -87,14 +87,10 @@
         </div>
         <label class="field">Name for this browser, as the Kobo shows it
           <input id="name" maxlength="80" autocomplete="off"></label>
-        <div class="field">
-          <span id="relay-label">Relay</span>
-          <div class="pills" role="radiogroup" aria-labelledby="relay-label">
-            <label class="pill"><input type="radio" name="relay" value="official" checked><span>Official relay</span></label>
-            <label class="pill"><input type="radio" name="relay" value="other"><span>Another relay</span></label>
-          </div>
-          <p class="small relay-note" id="relay-note"></p>
-          <input type="url" id="relay-url" placeholder="https://relay.example.com" autocomplete="off" spellcheck="false" aria-label="Relay address" hidden>
+        <div class="field own-relay">
+          <button type="button" class="text-link" id="own-relay-toggle" aria-expanded="false" aria-controls="own-relay-row">My Kobo uses its own relay</button>
+          <label id="own-relay-row" hidden>Your relay's address, the one chosen when installing
+            <input type="url" id="relay-url" placeholder="https://relay.example.com" autocomplete="off" spellcheck="false"></label>
         </div>
         <p id="connect-error" class="error" role="alert" hidden></p>
         <div class="buttons">
@@ -238,7 +234,7 @@
     </details>
     <details>
       <summary>Is it private?</summary>
-      <p>Every request is signed with a key that stays in your browser, and only browsers you allowed on the Kobo can send to it. But the relay can see what passes through it, and the books and links you send sit on it until the Kobo collects them. End-to-end encryption, so that only the Kobo can read them, is planned. Until then, choose a relay you trust: the installer lets you pick the official relay, a community one, or <a href="relay.html">your own</a>.</p>
+      <p>Every request is signed with a key that stays in your browser, and only browsers you allowed on the Kobo can send to it. But the relay can see what passes through it, and the books and links you send sit on it until the Kobo collects them. End-to-end encryption, so that only the Kobo can read them, is planned. Until then, choose a relay you trust: the installer lets you pick the official relay or <a href="relay.html">your own</a>.</p>
     </details>
     <details>
       <summary>What does it change on my Kobo?</summary>

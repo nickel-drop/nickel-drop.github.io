@@ -267,3 +267,8 @@ footer { max-width: 680px; margin: 0 auto; text-align: center; }
 .guide ul { padding-left: 20px; }
 .guide li + li { margin-top: 6px; }
 .guide .deploy { display: table; margin: 10px 0; }
+
+/* Connect: "My Kobo uses its own relay" */
+.text-link { background: none; border: 0; padding: 0; font: inherit; font-size: 14px; color: var(--muted); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.text-link:hover { color: var(--ink); }
+.own-relay label { display: block; margin-top: 8px; }

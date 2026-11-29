@@ -6,9 +6,10 @@
 //  - Send: POST /d/<id>/inbox/new, then for a file PUT .../part/<n> (1 MB each) and POST .../done.
 //  - GET /d/<id>/inbox/sent says what arrived. Everything is signed with this browser's key, which
 //    stays in this browser (IndexedDB, not extractable). The installer makes sessions here too.
-import { $, relayOrigin, relayInfo, browserName, saveSession, forgetSession, listSessions, newSessionKey, signedFetch } from "./common.js";
+import { $, relayOrigin, relayInfo, officialRelays, browserName, saveSession, forgetSession, listSessions, newSessionKey, signedFetch } from "./common.js";
 
-const OFFICIAL = "https://nickeldrop-relay.blobcat.workers.dev"; // if relays.json can't be had
+// The official relays, if relays.json can't be had.
+const OFFICIAL = ["https://nickeldrop-relay.blobcat.workers.dev", "https://relay.mafurufa.workers.dev"];
 const WAIT_MS = 10 * 60_000;    // the relay drops a request the Kobo hasn't answered after this
 // How often the Sent list is refreshed: often while the page is being used or a file is
 // uploading, less after a few quiet minutes, and not at all after half an hour until the page is
@@ -19,7 +20,7 @@ const FAST_FOR_MS = 5 * 60_000;
 const PAUSE_AFTER_MS = 30 * 60_000;
 const CONNECTED_MS = 1600;      // how long "Connected" shows before the sender opens
 
-let relays = { official: { name: "NickelDrop official relay", url: OFFICIAL }, community: [], moved: {} };
+let relays = { official: { name: "NickelDrop official relay", urls: OFFICIAL }, community: [], moved: {} };
 let sessions = [];
 let current = null;   // the session being sent with
 let limits = null;    // the current relay's limits, from /d/info
@@ -369,22 +370,32 @@ function openConnect() {
   codeInputs()[0].focus();
 }
 
-function chosenRelay() {
-  const kind = document.querySelector("input[name=relay]:checked").value;
-  return kind === "official" ? relays.official.url : $("relay-url").value;
+function ownRelay() {
+  return !$("own-relay-row").hidden;
 }
 
-function updateRelayChoice(focus) {
-  const other = document.querySelector("input[name=relay]:checked").value === "other";
-  $("relay-url").hidden = !other;
-  $("relay-note").textContent = other
-    ? "The relay your Kobo was set up with, if you picked another one when installing."
-    : `${new URL(relays.official.url).host}, unless you picked another relay when installing.`;
-  if (other && focus) $("relay-url").focus();
+function toggleOwnRelay() {
+  const open = !ownRelay();
+  $("own-relay-row").hidden = !open;
+  $("own-relay-toggle").setAttribute("aria-expanded", String(open));
+  $("own-relay-toggle").textContent = open ? "My Kobo uses the official relay" : "My Kobo uses its own relay";
+  if (open) $("relay-url").focus();
 }
+
+// Where to try the code: the relay typed, or the official relays, the ones this browser already
+// uses first. A code only works on the relay its Kobo uses; the others say it's wrong.
+function relaysToTry() {
+  if (ownRelay()) return [relayOrigin($("relay-url").value)];
+  const official = officialRelays(relays);
+  const used = sessions.map((s) => s.relay).filter((r) => official.includes(r));
+  return [...new Set([...used, ...official])];
+}
+
+let connecting = false; // a code is being tried (typing the last letter sends it too)
 
 async function connect(event) {
   event.preventDefault();
+  if (connecting) return;
   const err = $("connect-error");
   say(err, "");
   const code = codeValue();
@@ -392,37 +403,55 @@ async function connect(event) {
     $("code-boxes").classList.add("bad");
     return say(err, "The code has 8 letters and numbers, like K7QM-2XPA.");
   }
-  const relay = relayOrigin(chosenRelay());
-  if (!relay) return say(err, "That isn't a relay address. It looks like https://relay.example.com, with no path.");
+  const tries = relaysToTry();
+  if (!tries[0]) return say(err, "That isn't a relay address. It looks like https://relay.example.com, with no path.");
   const name = $("name").value.trim() || browserName();
 
+  connecting = true;
+  $("connect-go").disabled = true;
   let made;
   try {
     made = await newSessionKey();
   } catch {
+    connecting = false;
+    $("connect-go").disabled = false;
     return say(err, "This browser can't make the kind of key NickelDrop needs (Ed25519). Update it, or use another browser.");
   }
-  $("connect-go").disabled = true;
   try {
-    let res;
-    try {
-      res = await fetch(relay + "/d/connect", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ code, pub: made.pub, name, kind: "browser" }),
-      });
-    } catch {
-      throw new Error(`Couldn't reach the relay (${new URL(relay).host}). Check the internet connection, and that it's the relay the Kobo uses.`);
+    // Wrong code (404) or too many tries (429) on one relay: the code may be on the next one.
+    let wrong = null, limited = null;
+    for (const relay of tries) {
+      let res;
+      try {
+        res = await fetch(relay + "/d/connect", {
+          method: "POST", headers: { "content-type": "application/json" },
+          body: JSON.stringify({ code, pub: made.pub, name, kind: "browser" }),
+        });
+      } catch {
+        continue; // unreachable: try the next
+      }
+      const out = await res.json().catch(() => ({}));
+      if (res.ok) {
+        return waitForKobo({ relay, device_id: out.device_id, session_id: out.session_id, name, key: made.key.privateKey, created: Date.now() });
+      }
+      if (res.status === 404) wrong = out.error || "That code isn't right, or it has run out.";
+      else if (res.status === 429) limited = out.error || "Too many tries. Try again later.";
+      else throw new Error(out.error || `The relay answered ${res.status}.`);
     }
-    const out = await res.json().catch(() => ({}));
-    if (!res.ok) {
-      if (res.status === 404) $("code-boxes").classList.add("bad");
-      throw new Error(out.error || `The relay answered ${res.status}.`);
+    if (limited) throw new Error(limited);
+    if (wrong) {
+      $("code-boxes").classList.add("bad");
+      throw new Error("That code isn't right, or it has run out. Make a new one on the Kobo." +
+        (ownRelay() ? "" : " If your Kobo uses its own relay, choose “My Kobo uses its own relay” and type its address."));
     }
-    waitForKobo({ relay, device_id: out.device_id, session_id: out.session_id, name, key: made.key.privateKey, created: Date.now() });
+    throw new Error(ownRelay()
+      ? `Couldn't reach ${new URL(tries[0]).host}. Check the internet connection, and the relay's address.`
+      : "Couldn't reach the official relay. Check the internet connection and try again.");
   } catch (e) {
     say(err, e.message);
   } finally {
     $("connect-go").disabled = false;
+    connecting = false;
   }
 }
 
@@ -866,7 +895,7 @@ async function start() {
   $("connect-form").addEventListener("submit", connect);
   $("connect-cancel").addEventListener("click", () => (sessions.length ? showSender(current || sessions[0]) : showHome()));
   codeBoxes();
-  for (const r of document.querySelectorAll("input[name=relay]")) r.addEventListener("change", () => updateRelayChoice(true));
+  $("own-relay-toggle").addEventListener("click", toggleOwnRelay);
   $("wait-cancel").addEventListener("click", cancelWait);
   $("files").addEventListener("change", (e) => { sendFiles([...e.target.files]); e.target.value = ""; });
   $("link-form").addEventListener("submit", sendLink);
@@ -898,7 +927,6 @@ async function start() {
     const res = await fetch("relays.json", { cache: "no-cache" });
     if (res.ok) relays = { ...relays, ...(await res.json()) };
   } catch { /* the built-in list */ }
-  updateRelayChoice(false);
 
   sessions = await listSessions().catch(() => []);
   // A relay that moved to a new address keeps its data: follow it.

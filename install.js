@@ -6,18 +6,19 @@
 //     never come from the relay, so a relay can't change what gets installed.
 //  3. A new account on the relay the person picks (official, community, or their own; checked
 //     with GET /d/info): POST /d/new (with this browser's public key, if it connects too). The relay
-//     returns the device id, a one-time setup token and the recovery code.
+//     returns the device id, a one-time setup token and the recovery code. "Official" is one choice
+//     for several relays: the one that's open and has the fewest e-readers is used.
 //  4. Written to the Kobo: .adds/nickeldrop/nickeldrop, .adds/nickeldrop/setup.json, and the add-on
 //     (required) as .kobo/Kobo.tgz or .kobo/KoboRoot.tgz, picked by firmware. On its first poll,
 //     nickeldrop makes its own keys and claims the account.
 //  5. The recovery code is shown once. This browser's private key stays in this browser
 //     (IndexedDB, not extractable), for sending.
 
-import { $, relayOrigin, browserName, saveSession, newSessionKey } from "./common.js";
+import { $, relayOrigin, relayInfo, officialRelays, fullToday, browserName, saveSession, newSessionKey } from "./common.js";
 
 const state = {
   relay: "",         // the relay this install uses (an origin, no path)
-  relays: null,      // relays.json: {official: {url, name}, community: [{url, name, operator}]}
+  relays: null,      // relays.json: {official: {name, urls}, community: [{url, name, operator}]}
   relayInfo: null,   // GET /d/info of the chosen relay, once checked
   existingRelay: "", // from the Kobo's setup.json or device.json, for updates
   blocked: "",       // why the add-on can't be installed, if it can't
@@ -369,7 +370,6 @@ function updateInstall() {
 
 function fillRelays() {
   const r = state.relays;
-  $("official-url").textContent = `${r.official.name} (${new URL(r.official.url).host})`;
   const list = $("community-list");
   list.textContent = "";
   for (const c of r.community || []) {
@@ -378,17 +378,12 @@ function fillRelays() {
     o.textContent = `${c.name}${c.operator ? `, run by ${c.operator}` : ""} (${new URL(c.url).host})`;
     list.append(o);
   }
-  $("community-radio").disabled = !list.options.length;
-  if (!list.options.length) {
-    const o = document.createElement("option");
-    o.textContent = "None listed yet";
-    list.append(o);
-  }
+  $("community-row").hidden = !list.options.length; // none listed yet
   // install.html?relay=https://... (a relay's own page links here): choose that relay.
   const linked = relayOrigin(new URLSearchParams(location.search).get("relay") || "");
   if (!linked) return;
   const listed = [...list.options].find((o) => relayOrigin(o.value) === linked);
-  const kind = linked === relayOrigin(r.official.url) ? "official" : listed ? "community" : "own";
+  const kind = officialRelays(r).includes(linked) ? "official" : listed ? "community" : "own";
   if (listed) list.value = listed.value;
   if (kind === "own") $("own-url").value = linked;
   document.querySelector(`input[name=relay][value=${kind}]`).checked = true;
@@ -399,13 +394,27 @@ async function chooseRelay() {
   const kind = document.querySelector("input[name=relay]:checked").value;
   $("community-list").disabled = kind !== "community";
   $("own-url").disabled = kind !== "own";
-  const text = kind === "official" ? state.relays.official.url : kind === "community" ? $("community-list").value : $("own-url").value;
+  const text = kind === "community" ? $("community-list").value : $("own-url").value;
   const status = $("relay-status");
   const mine = ++relayCheck;
   state.relayInfo = null;
   $("key-row").hidden = true;
   updateInstall();
   const say = (text, how = "") => { status.className = "small " + how; status.textContent = text; };
+  const books = (info) => {
+    const mb = Math.floor((info.limits?.max_file || 0) / 1048576);
+    return mb ? ` Books up to ${mb} MB, kept ${keptText(info.limits)} until collected.` : "";
+  };
+  if (kind === "official") {
+    say("Checking the official relay…");
+    const picked = await pickOfficial();
+    if (mine !== relayCheck) return; // something else was chosen meanwhile
+    if (picked.error) return say(picked.error, "bad");
+    say("✓ Ready." + books(picked.info), "ok");
+    state.relay = picked.origin;
+    state.relayInfo = picked.info;
+    return updateInstall();
+  }
   if (kind === "own" && !text.trim()) return say("Type your relay's address.");
   const origin = relayOrigin(text);
   if (!origin) return say("That isn't a relay address. It looks like https://relay.example.com, with no path.", "bad");
@@ -420,14 +429,33 @@ async function chooseRelay() {
   if (!info || info.app !== "nickeldrop-relay") return say(`${host} didn't answer as a NickelDrop relay.`, "bad");
   if (info.api !== 1) return say(`${host} runs a version of NickelDrop this page doesn't know.`, "bad");
   if (!info.open) return say(`${info.name || host} isn't taking new e-readers. Choose another relay.`, "bad");
-  const mb = Math.floor((info.limits?.max_file || 0) / 1048576);
-  say(`✓ ${info.name || host}${info.operator ? `, run by ${info.operator}` : ""}.` +
-    (mb ? ` Books up to ${mb} MB, kept ${keptText(info.limits)} until collected.` : "") +
+  if (fullToday(info)) return say(`${info.name || host} has taken all the new e-readers it can for today. Try again tomorrow.`, "bad");
+  say(`✓ ${info.name || host}${info.operator ? `, run by ${info.operator}` : ""}.` + books(info) +
     (info.needs_key ? " It's private: type its setup key below." : ""), "ok");
   $("key-row").hidden = !info.needs_key;
   state.relay = origin;
   state.relayInfo = info;
   updateInstall();
+}
+
+// The official relays are one choice: ask them all, leave out any that's down, closed or full
+// today, and use the one with the fewest e-readers (a tie is broken at random), so new Kobos spread
+// over them. A relay that doesn't say how busy it is comes last.
+async function pickOfficial() {
+  const origins = officialRelays(state.relays);
+  const answers = await Promise.all(origins.map((origin) =>
+    relayInfo(origin).then((info) => ({ origin, info }), () => ({ origin, info: null }))));
+  const reached = answers.filter((a) => a.info);
+  const usable = reached.filter((a) => a.info.open && !a.info.needs_key && !fullToday(a.info));
+  if (!usable.length) {
+    return { error: reached.length
+      ? "The official relay has taken all the new Kobos it can for today. Try again tomorrow, or use your own relay."
+      : "Couldn't reach the official relay. Check the internet connection and try again." };
+  }
+  const busy = (a) => (Number.isInteger(a.info.load?.kobos) ? a.info.load.kobos : Infinity);
+  const least = Math.min(...usable.map(busy));
+  const best = usable.filter((a) => busy(a) === least);
+  return best[Math.floor(Math.random() * best.length)];
 }
 
 // ------------------------------------------------------------------ 3. install
