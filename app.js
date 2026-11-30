@@ -101,9 +101,11 @@ function showHome(panel = "intro") {
   closeMenu();
   $("sender").hidden = true;
   $("hero").hidden = false;
+  const panels = ["intro", "connect-form", "connect-wait", "connect-done"];
+  const step = panels.indexOf(panel); // 1 and 2 are the steps, 3 is done
+  $("hero").classList.toggle("back", step < panels.indexOf($("hero").dataset.panel));
   $("hero").dataset.panel = panel;
-  for (const id of ["intro", "connect-form", "connect-wait", "connect-done"]) $(id).hidden = id !== panel;
-  const step = { "connect-form": 3, "connect-wait": 4, "connect-done": 5 }[panel] || 0;
+  for (const id of panels) $(id).hidden = id !== panel;
   $("stepper").hidden = !step;
   for (const li of $("stepper").children) {
     const n = Number(li.dataset.step);
@@ -335,6 +337,33 @@ async function rename(event) {
 const codeInputs = () => [...$("code-boxes").querySelectorAll("input")];
 const codeValue = () => codeInputs().map((i) => i.value).join("");
 
+// The pictured Kobo has a pale sample code; the letters typed turn up on it in black.
+const SAMPLE_CODE = "K7QM2XPA";
+function showCode() {
+  const boxes = codeInputs();
+  for (const b of boxes) b.classList.toggle("filled", !!b.value);
+  for (const s of document.querySelectorAll(".ku-code span")) {
+    const typed = boxes[s.dataset.i].value;
+    s.textContent = typed || SAMPLE_CODE[s.dataset.i];
+    s.classList.toggle("typed", !!typed);
+  }
+  if (codeValue()) $("hero").classList.add("coded");
+}
+
+// It shows the button to tap first, and after a moment (or the first letter typed) the code.
+let whereTimer = 0;
+function showWhere() {
+  clearTimeout(whereTimer);
+  $("hero").classList.toggle("coded", matchMedia("(prefers-reduced-motion: reduce)").matches);
+  whereTimer = setTimeout(() => $("hero").classList.add("coded"), 2600);
+}
+
+function badCode() {
+  $("code-boxes").classList.remove("bad");
+  void $("code-boxes").offsetWidth; // so it shakes again
+  $("code-boxes").classList.add("bad");
+}
+
 function setCode(text, from = 0) {
   const chars = String(text).toUpperCase().replace(/[^A-Z0-9]/g, "").split("");
   const boxes = codeInputs();
@@ -343,7 +372,7 @@ function setCode(text, from = 0) {
     if (i >= boxes.length) break;
     boxes[i++].value = c;
   }
-  for (const b of boxes) b.classList.toggle("filled", !!b.value);
+  showCode();
   $("code-boxes").classList.remove("bad");
   boxes[Math.min(i, boxes.length - 1)].focus();
   if (codeValue().length === 8 && !$("connect-go").disabled) $("connect-form").requestSubmit();
@@ -361,14 +390,14 @@ function codeBoxes() {
       const v = box.value;
       box.value = "";
       if (v) setCode(v, i);
-      else box.classList.remove("filled");
+      else showCode();
     });
     box.addEventListener("keydown", (e) => {
       const boxes = codeInputs();
       if (e.key === "Backspace" && !box.value && i > 0) {
         e.preventDefault();
         boxes[i - 1].value = "";
-        boxes[i - 1].classList.remove("filled");
+        showCode();
         boxes[i - 1].focus();
       } else if (e.key === "ArrowLeft" && i > 0) {
         e.preventDefault();
@@ -388,7 +417,9 @@ function codeBoxes() {
 
 function openConnect() {
   say($("connect-error"), "");
-  for (const b of codeInputs()) { b.value = ""; b.classList.remove("filled"); }
+  for (const b of codeInputs()) b.value = "";
+  showCode();
+  showWhere();
   $("code-boxes").classList.remove("bad");
   if (!$("name").value) $("name").value = browserName();
   $("connect-cancel").textContent = sessions.length ? "Back" : "Cancel";
@@ -426,7 +457,7 @@ async function connect(event) {
   say(err, "");
   const code = codeValue();
   if (code.length !== 8) {
-    $("code-boxes").classList.add("bad");
+    badCode();
     return say(err, "The code has 8 letters and numbers, like K7QM-2XPA.");
   }
   const tries = relaysToTry();
@@ -435,12 +466,14 @@ async function connect(event) {
 
   connecting = true;
   $("connect-go").disabled = true;
+  $("connect-go").textContent = "Connecting…";
   let made;
   try {
     made = await newSessionKey();
   } catch {
     connecting = false;
     $("connect-go").disabled = false;
+    $("connect-go").textContent = "Connect";
     return say(err, "This browser can't make the kind of key NickelDrop needs (Ed25519). Update it, or use another browser.");
   }
   try {
@@ -466,7 +499,7 @@ async function connect(event) {
     }
     if (limited) throw new Error(limited);
     if (wrong) {
-      $("code-boxes").classList.add("bad");
+      badCode();
       throw new Error("That code isn't right, or it has run out. Make a new one on the Kobo." +
         (ownRelay() ? "" : " If your Kobo uses its own relay, choose “My Kobo uses its own relay” and type its address."));
     }
@@ -477,6 +510,7 @@ async function connect(event) {
     say(err, e.message);
   } finally {
     $("connect-go").disabled = false;
+    $("connect-go").textContent = "Connect";
     connecting = false;
   }
 }
@@ -486,7 +520,7 @@ function waitForKobo(pending) {
   waiting = me;
   $("wait-name").textContent = `“${pending.name}”`;
   $("allow-name").textContent = pending.name.length > 40 ? pending.name.slice(0, 39) + "…" : pending.name;
-  $("wait-status").textContent = "Waiting for the Kobo…";
+  $("wait-status").textContent = "Waiting for your Kobo…";
   showHome("connect-wait");
   const look = async () => {
     if (waiting !== me) return;
@@ -505,7 +539,7 @@ function waitForKobo(pending) {
         setTimeout(() => showSender(sessions.find((s) => s.device_id === pending.device_id) || pending), CONNECTED_MS);
         return;
       }
-      $("wait-status").textContent = "Waiting for the Kobo…";
+      $("wait-status").textContent = "Waiting for your Kobo…";
     } catch {
       $("wait-status").textContent = "Can't reach the relay right now. Still trying…";
     }

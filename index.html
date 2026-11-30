@@ -29,12 +29,14 @@
       <div class="kobo">
         <img class="kobo-screen" src="kobo-screen.png" width="1072" height="1448"
           alt="The NickelDrop screen on a Kobo Clara Colour: one connected browser, a link waiting to be opened, a book on its way, and a button to connect a browser or app.">
+        <!-- where the code comes from: the button to tap -->
+        <div class="kobo-press" aria-hidden="true"><i></i></div>
         <!-- the Kobo's code page (drawn to match NickelDrop on the Kobo) -->
         <div class="kobo-ui kobo-code" aria-hidden="true">
           <div class="ku-head"><span class="ku-back">←</span><span class="ku-title">Connect a browser or app</span></div>
           <div class="ku-page">
             <p class="ku-intro">Type this code in the browser or app you want to connect</p>
-            <div class="ku-code">K7QM-2XPA</div>
+            <div class="ku-code"><span data-i="0"></span><span data-i="1"></span><span data-i="2"></span><span data-i="3"></span>-<span data-i="4"></span><span data-i="5"></span><span data-i="6"></span><span data-i="7"></span></div>
             <p class="ku-intro">Works once · 5 minutes left</p>
             <ol class="ku-steps">
               <li>Open NickelDrop in the browser or app, and choose to connect with a code.</li>
@@ -74,10 +76,8 @@
       </div>
 
       <ol class="stepper" id="stepper" aria-label="Connecting" hidden>
-        <li data-step="1">Open NickelDrop</li>
-        <li data-step="2">Connect a browser</li>
-        <li data-step="3">Type the code</li>
-        <li data-step="4">Allow it</li>
+        <li data-step="1"><i></i>Type the code</li>
+        <li data-step="2"><i></i>Allow it</li>
       </ol>
 
       <form id="connect-form" hidden novalidate>
@@ -102,14 +102,14 @@
 
       <div id="connect-wait" hidden>
         <h2>Tap Allow on your Kobo</h2>
-        <p>Your Kobo is asking whether to allow <b id="wait-name"></b>. It shows the question by itself while its Wi-Fi is on.</p>
-        <p class="small waiting" aria-live="polite" id="wait-status">Waiting for the Kobo…</p>
-        <p class="small">Nothing after a minute? Open NickelDrop on the Kobo.</p>
+        <p>It's asking if <b id="wait-name"></b> can send to it.</p>
+        <p class="small waiting" aria-live="polite" id="wait-status">Waiting for your Kobo…</p>
+        <p class="small">Don't see the question? Check that the Kobo is awake and its Wi-Fi is on.</p>
         <div class="buttons"><button id="wait-cancel" type="button">Cancel</button></div>
       </div>
 
       <div id="connect-done" hidden>
-        <h2>Connected <span class="tick" aria-hidden="true">✓</span></h2>
+        <h2>Connected <svg class="done-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M4.5 12.5l5 5 10-11"/></svg></h2>
         <p>This browser can send to your Kobo now. Opening the sender…</p>
       </div>
     </div>

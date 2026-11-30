@@ -48,7 +48,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .linkish { border: none; background: none; padding: 0; color: inherit; text-decoration: underline; cursor: pointer; font: inherit; border-radius: 0; }
 
 /* the top: picture and words */
-.hero { display: grid; grid-template-columns: minmax(220px, 380px) 1fr; gap: 72px; align-items: center; min-height: 560px; margin: 12px 0 64px; }
+.hero { display: grid; grid-template-columns: minmax(220px, 380px) minmax(0, 1fr); gap: 72px; align-items: center; min-height: 560px; margin: 12px 0 64px; }
 .lead { font-size: 20px; }
 .hero .buttons { margin-top: 8px; }
 .hero .buttons button, .hero .buttons a.button { padding: 12px 28px; font-size: 17px; }
@@ -60,15 +60,16 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   background: linear-gradient(#37383b, #2a2b2e); box-shadow: inset 0 1px #ffffff14, 0 24px 40px -12px rgba(0, 0, 0, .35); }
 .kobo-screen { position: absolute; left: 6%; top: 4.4%; width: 88%; height: auto; aspect-ratio: 1072 / 1448; display: block;
   border-radius: .6cqw; box-shadow: 0 0 0 .5cqw #1f2022; }
-.shot { position: relative; width: 100%; container-type: inline-size; perspective: 1600px; }
-.kobo { transform: rotateY(-9deg) rotateX(3deg); transform-origin: 60% 50%;
+/* its place depends on nothing beside it, so it stays still from step to step */
+.shot { position: relative; align-self: start; display: flex; align-items: center; width: 100%; min-height: 560px; container-type: inline-size; perspective: 1600px; }
+.kobo { width: 100%; transform: rotateY(-9deg) rotateX(3deg); transform-origin: 60% 50%;
   box-shadow: inset 0 1px #ffffff14, 18px 34px 50px -18px rgba(40, 28, 10, .45), 4px 8px 14px -6px rgba(0, 0, 0, .3); }
 .kobo-logo { position: absolute; left: 0; right: 0; bottom: 4.6%; text-align: center; font: 600 4.2cqw/1 system-ui, sans-serif;
   letter-spacing: .08em; color: #8b8c90; }
 .pitch { max-width: 500px; }
 @media (max-width: 760px) {
   .hero { grid-template-columns: 1fr; gap: 36px; min-height: 0; margin-top: 4px; }
-  .shot { max-width: 250px; margin: 0 auto; }
+  .shot { max-width: 250px; min-height: 0; margin: 0 auto; }
   .hero:not([data-panel="intro"]) .shot { max-width: 170px; }
   .stepper { font-size: 12px; }
   h1 { font-size: 40px; }
@@ -77,10 +78,7 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 
 /* the Kobo's own screens, drawn over the screenshot while connecting (sizes in Kobo pixels × .0821cqw) */
 .kobo-ui { position: absolute; left: 6%; top: 4.4%; width: 88%; aspect-ratio: 1072 / 1448; border-radius: .6cqw; overflow: hidden;
-  color: #000; font: 2.4cqw/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; display: none; }
-.hero[data-panel="connect-form"] .kobo-code,
-.hero[data-panel="connect-wait"] .kobo-allow,
-.hero[data-panel="connect-done"] .kobo-done { display: flex; }
+  color: #000; font: 2.4cqw/1.35 system-ui, -apple-system, "Segoe UI", sans-serif; }
 .kobo-code { flex-direction: column; background: #fff; }
 .ku-head { position: relative; display: flex; align-items: center; justify-content: center; height: 9cqw; border-bottom: .12cqw solid #000; flex: none; }
 .ku-back { position: absolute; left: 3.6cqw; font-size: 3.6cqw; }
@@ -110,6 +108,67 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .stepper li.done::before { content: "✓ "; }
 .stepper li.current { border-color: var(--ink); color: var(--ink); font-weight: 600; }
 
+/* ------------------------------------------------------------------ connecting */
+
+/* ---- the words: they start at the same height on every step, and everything is one width */
+.hero:not([data-panel="intro"]) .pitch p { text-wrap: balance; }
+.hero:not([data-panel="intro"]) .pitch { align-self: start; width: 100%; max-width: 440px; padding-top: 44px; }
+.hero:not([data-panel="intro"]) h2 { font-size: 30px; line-height: 1.15; }
+.hero:not([data-panel="intro"]) .buttons { margin-top: 24px; }
+
+#stepper { gap: 8px; margin-bottom: 34px; }
+#stepper li, #stepper li.done, #stepper li.current { position: relative; padding-top: 12px; border-top: 0; transition: color .3s; }
+#stepper li::after, #stepper li i { content: ""; position: absolute; left: 0; top: 0; width: 100%; height: 3px; border-radius: 2px; background: var(--line); }
+#stepper li i { z-index: 1; background: var(--ink); transform: scaleX(0); transform-origin: left; transition: transform .45s cubic-bezier(.4, 0, .2, 1); }
+#stepper li:is(.done, .current) i { transform: none; }
+#stepper li.done i { background: var(--muted); }
+
+.code-boxes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) auto repeat(4, minmax(0, 1fr)); gap: 8px; margin: 22px 0 24px; }
+.code-boxes input { width: 100%; height: 58px; }
+.code-boxes .dash { padding: 0; }
+
+/* ---- motion: short, once, and nothing is hidden until it has played */
+.hero:not([data-panel="intro"]) .pitch > div:not([hidden]), .hero:not([data-panel="intro"]) .pitch > form:not([hidden]) { animation: step-in .32s cubic-bezier(.2, .7, .2, 1); }
+.hero.back .pitch > div:not([hidden]), .hero.back .pitch > form:not([hidden]) { animation-name: step-back; }
+@keyframes step-in { from { transform: translateX(22px); } }
+@keyframes step-back { from { transform: translateX(-22px); } }
+.code-boxes input.filled { animation: box-pop .18s ease; }
+@keyframes box-pop { 50% { transform: scale(1.07); } }
+.code-boxes.bad { animation: wrong .34s ease; }
+@keyframes wrong { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+.done-tick { width: 34px; height: 34px; vertical-align: -5px; margin-left: 6px; fill: none; stroke: var(--good); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; animation: draw .5s .15s ease both; }
+@keyframes draw { from { stroke-dashoffset: 24; } }
+
+/* ---- the pictured Kobo: screens fade over each other, like ink settling */
+.kobo-ui, .kobo-press { display: flex; visibility: hidden; opacity: 0; transition: opacity .35s ease, visibility 0s .35s; }
+.hero[data-panel="connect-form"]:not(.coded) .kobo-press,
+.hero:is([data-panel="connect-form"].coded, [data-panel="connect-wait"]) .kobo-code,
+.hero[data-panel="connect-wait"] .kobo-allow,
+.hero[data-panel="connect-done"] .kobo-done { visibility: visible; opacity: 1; transition: opacity .35s ease; }
+/* where the code comes from: all but the button to tap pales (its place in kobo-screen.png); after a moment, or the
+   first letter typed, the code page follows (.coded) */
+.kobo-press { position: absolute; left: 6%; top: 4.4%; width: 88%; aspect-ratio: 1072 / 1448; overflow: hidden; border-radius: .6cqw; }
+.kobo-press i { position: absolute; left: 3.36%; top: 90.2%; width: 93.28%; height: 5.2%; box-shadow: 0 0 0 100cqw rgba(255, 255, 255, .78); outline: .5cqw solid #000; outline-offset: .9cqw; }
+.hero[data-panel="connect-form"] .kobo-press i { animation: tap-here .5s .5s ease 2; }
+@keyframes tap-here { 50% { outline-offset: 2cqw; } }
+/* the code starts as a pale sample; the letters you type turn up on it in black */
+.ku-code span { color: #b5b5b5; transition: color .2s; }
+.ku-code span.typed { color: #000; }
+/* the question, and the end: the question and the notice rise a little */
+.ku-dialog, .ku-toast { transform: translateY(3cqw); transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
+.hero[data-panel="connect-wait"] .ku-dialog, .hero[data-panel="connect-done"] .ku-toast { transform: none; }
+.hero[data-panel="connect-wait"] .ku-primary { outline: .4cqw solid #000; outline-offset: .6cqw; animation: allow-here .5s .7s ease 2; }
+@keyframes allow-here { 50% { outline-offset: 1.6cqw; } }
+
+@media (max-width: 760px) {
+  .hero:not([data-panel="intro"]) .pitch { max-width: 480px; margin: 0 auto; padding-top: 0; }
+  #stepper { margin-bottom: 24px; }
+}
+@media (max-width: 420px) { .code-boxes { gap: 5px; } .code-boxes input { height: 50px; } }
+@media (prefers-reduced-motion: reduce) {
+  .hero *, .hero *::after { animation: none !important; transition: none !important; }
+}
+
 /* forms */
 ol.plain { padding-left: 22px; margin: 0 0 18px; }
 ol.plain li { margin-bottom: 6px; }
@@ -117,15 +176,15 @@ ol.plain li { margin-bottom: 6px; }
 .field input, .field select { display: block; width: 100%; margin-top: 6px; font: inherit; color: var(--ink);
   background: var(--paper); padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; }
 .field input:focus, .field select:focus { border-color: var(--ink); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 12%, transparent); }
-.code-boxes { display: flex; align-items: center; gap: 8px; margin: 18px 0 22px; }
-.code-boxes input { width: 46px; height: 58px; padding: 0; text-align: center; font: 600 26px/1 ui-monospace, Consolas, monospace;
+.code-boxes { align-items: center; }
+.code-boxes input { padding: 0; text-align: center; font: 600 26px/1 ui-monospace, Consolas, monospace;
   text-transform: uppercase; color: var(--ink); background: var(--paper); border: 1.5px solid var(--line); border-radius: 10px;
   transition: border-color .12s, box-shadow .12s; }
 .code-boxes input:focus { outline: none; border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 12%, transparent); }
 .code-boxes input.filled { border-color: color-mix(in srgb, var(--ink) 45%, var(--line)); }
 .code-boxes.bad input { border-color: var(--bad); }
-.code-boxes .dash { color: var(--muted); font-size: 22px; padding: 0 2px; }
-@media (max-width: 420px) { .code-boxes { gap: 5px; } .code-boxes input { width: 34px; height: 46px; font-size: 21px; } }
+.code-boxes .dash { color: var(--muted); font-size: 22px; }
+@media (max-width: 420px) { .code-boxes input { font-size: 21px; } }
 .pills { display: inline-flex; gap: 4px; padding: 4px; margin-top: 6px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); }
 .pill { position: relative; }
 .pill input { position: absolute; left: 0; top: 0; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
