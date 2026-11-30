@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
-<meta name="description" content="Send books and links to your Kobo from any browser.">
+<meta name="description" content="Send books and links to your Kobo from any browser, and books from calibre.">
 <title>NickelDrop: send books and links to your Kobo</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="home.css">
@@ -70,6 +70,7 @@
           <a class="button" href="install.html">Install</a>
         </div>
         <p class="small">New here? <b>Install</b> NickelDrop on the Kobo once, with a USB cable. Then <b>Connect</b> any browser with a code the Kobo shows.</p>
+        <p class="small">Use calibre? The <a href="https://github.com/nickel-drop/calibre-plugin">NickelDrop plugin</a> sends books from there.</p>
       </div>
 
       <ol class="stepper" id="stepper" aria-label="Connecting" hidden>
@@ -218,6 +219,10 @@
       <p>Anything the Kobo opens: EPUB, KEPUB, PDF, MOBI, CBZ and CBR comics, TXT, HTML and RTF. Books land in the <b>Sent from PC</b> folder and show up in the library. The official relay takes books up to 50 MB each.</p>
     </details>
     <details>
+      <summary>Can I send from calibre?</summary>
+      <p>Yes, with calibre 8.0 or later. The <a href="https://github.com/nickel-drop/calibre-plugin">NickelDrop plugin for calibre</a> adds <b>Send to Kobo</b>: it sends the books you selected with calibre's covers and titles, and turns EPUB into KEPUB. On the Kobo, choose <b>Connect a browser or app</b> and type the code in calibre. The Kobo needs NickelDrop on it first.</p>
+    </details>
+    <details>
       <summary>How long does it take to arrive?</summary>
       <p>The Kobo checks when its Wi-Fi comes on, then every few minutes while it stays on. Until then, what you send waits on the relay for 24 hours; the <b>Sent</b> list here shows how long is left, and whether it arrived. Anything not collected by then is removed, so send it again once the Kobo's Wi-Fi is on.</p>
     </details>
@@ -251,7 +256,7 @@
   </section>
 
   <footer>
-    <p class="small"><a href="relay.html">Run your own relay</a> · <a href="https://github.com/nickel-drop/nickel-drop.github.io">Source and licences</a> · <a href="https://github.com/nickel-drop/nickel-drop.github.io/issues">Report a problem</a></p>
+    <p class="small"><a href="https://github.com/nickel-drop/calibre-plugin">calibre plugin</a> · <a href="relay.html">Run your own relay</a> · <a href="https://github.com/nickel-drop/nickel-drop.github.io">Source and licences</a> · <a href="https://github.com/nickel-drop/nickel-drop.github.io/issues">Report a problem</a></p>
   </footer>
 </main>
 </body>

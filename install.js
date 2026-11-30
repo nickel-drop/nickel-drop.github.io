@@ -1,6 +1,7 @@
 // NickelDrop installer (docs/nickeldrop-design.md, "Install"). Runs in Chrome or Edge, which can
 // write to a drive the person chooses (File System Access API).
 //
+//  0. What to have ready, and the newest version.
 //  1. The person chooses the Kobo's drive; .kobo/version says it's a Kobo and which firmware.
 //  2. The files come from this site (files/), checked against manifest.json (size, SHA-256). They
 //     never come from the relay, so a relay can't change what gets installed.
@@ -62,11 +63,13 @@ function showError(message) {
   const e = $("error");
   e.textContent = message;
   e.hidden = !message;
+  $("stage").classList.toggle("worried", !!message);
   if (message) e.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 
 function show(step) {
   for (const s of document.querySelectorAll("main > section")) s.hidden = s.id !== "step-" + step;
+  $("stage").dataset.scene = step;
   let seen = false;
   for (const li of document.querySelectorAll(".steps li")) {
     const current = li.dataset.step === step;
@@ -178,14 +181,38 @@ async function relayCall(path, body) {
 
 // ------------------------------------------------------------------ progress list
 
+let stepsDone = 0, stepsTotal = 1;
+
+// The bar on the pictured Kobo's screen, 0 to 1.
+function showLevel(level) {
+  $("stage").style.setProperty("--level", String(Math.min(1, Math.max(0, level))));
+}
+
 function step(text) {
   const li = document.createElement("li");
   li.textContent = text;
   $("progress").append(li);
   return {
-    ok(more) { li.classList.add("ok"); if (more) li.textContent = text + " " + more; },
+    ok(more) { li.classList.add("ok"); showLevel(++stepsDone / stepsTotal); if (more) li.textContent = text + " " + more; },
     bad() { li.classList.add("bad"); },
   };
+}
+
+// ------------------------------------------------------------------ 0. before you start
+
+async function loadManifest() {
+  const res = await fetch("files/manifest.json", { cache: "no-cache" });
+  if (!res.ok) throw new Error();
+  return res.json();
+}
+
+async function showLatest() {
+  try {
+    const m = await loadManifest();
+    $("latest-version").textContent = `NickelDrop ${m.program_version} (add-on ${m.version})`;
+    $("latest-firmware").textContent = `It needs firmware ${modRanges(m)}. On the Kobo, it's under Settings → Device information.`;
+    $("latest").hidden = $("latest-firmware").hidden = false;
+  } catch { /* choosing the drive loads it again, and says so if it can't */ }
 }
 
 // ------------------------------------------------------------------ 1. connect
@@ -232,10 +259,9 @@ async function choose() {
 
 async function options() {
   try {
-    const [files, relays] = await Promise.all([
-      fetch("files/manifest.json", { cache: "no-cache" }), fetch("relays.json", { cache: "no-cache" })]);
-    if (!files.ok || !relays.ok) throw new Error();
-    state.manifest = await files.json();
+    const [manifest, relays] = await Promise.all([loadManifest(), fetch("relays.json", { cache: "no-cache" })]);
+    if (!relays.ok) throw new Error();
+    state.manifest = manifest;
     state.relays = await relays.json();
   } catch {
     showError("Couldn't load the list of files. Try again in a moment.");
@@ -468,6 +494,9 @@ async function install() {
   const connect = fresh && $("connect-browser").checked;
   const name = $("browser-name").value.trim() || browserName();
   $("progress").textContent = "";
+  stepsDone = 0;
+  stepsTotal = 2 + (withMod ? 2 : 0) + (fresh ? 1 : 0) + (connect ? 1 : 0);
+  showLevel(0);
   show("install");
 
   let current;
@@ -585,6 +614,10 @@ function doneSteps({ fresh, withMod, connect }) {
     li.textContent = s;
     ol.append(li);
   }
+  $("next-browser").textContent = connect
+    ? "This browser is ready: drop a book or paste a link."
+    : "Connect any browser with a code from the Kobo, then drop a book or paste a link.";
+  $("next-browser-go").textContent = connect ? "Start sending" : "Open";
   $("done-note").textContent = connect
     ? `This browser is connected as "${$("browser-name").value.trim() || browserName()}". What you send waits on the relay until the Kobo collects it.`
     : "";
@@ -596,6 +629,7 @@ if (!("showDirectoryPicker" in window) || !window.isSecureContext) {
   show("unsupported");
   document.querySelector(".steps").hidden = true;
 } else {
+  $("ready").addEventListener("click", () => show("connect"));
   $("choose").addEventListener("click", choose);
   $("install").addEventListener("click", install);
   $("connect-browser").addEventListener("change", updateOptions);
@@ -608,5 +642,6 @@ if (!("showDirectoryPicker" in window) || !window.isSecureContext) {
   $("copy-code").addEventListener("click", copyCode);
   $("saved").addEventListener("change", () => { $("recovery-done").disabled = !$("saved").checked; });
   $("recovery-done").addEventListener("click", () => show("done"));
-  show("connect");
+  show("before");
+  showLatest();
 }

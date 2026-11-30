@@ -7,23 +7,47 @@
 <meta name="referrer" content="no-referrer">
 <title>Install NickelDrop</title>
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="home.css">
 <link rel="stylesheet" href="install.css">
 <script type="module" src="install.js"></script>
 </head>
 <body>
-<main>
-  <header>
-    <p class="back"><a href="./">← NickelDrop</a></p>
-    <h1>Install NickelDrop</h1>
-    <p class="lead">Send books and links to your Kobo from any browser. This page installs NickelDrop on the Kobo and gives it an account of its own on a relay.</p>
-  </header>
+<header class="topbar">
+  <a class="brand" href="./"><img src="favicon.svg" width="26" height="26" alt="">NickelDrop</a>
+  <nav aria-label="Site">
+    <a href="./#how">How it works</a>
+    <a href="./#faq">Questions</a>
+    <a href="https://github.com/nickel-drop/nickel-drop.github.io">GitHub</a>
+  </nav>
+</header>
+<main class="installer">
+  <!-- The small Kobo follows the steps (install.js sets data-scene); it only decorates. -->
+  <div class="top">
+    <div>
+      <h1>Install NickelDrop</h1>
+      <p class="lead">This page puts NickelDrop on your Kobo and gives it an account of its own on a relay. It takes a few minutes.</p>
+    </div>
+    <svg class="stage" id="stage" data-scene="before" viewBox="0 0 100 160" aria-hidden="true">
+      <g class="s-cable"><path class="s-cord" d="M50 136v26"/><rect class="s-tip" x="45.5" y="110" width="9" height="14"/><rect class="s-plug" x="42" y="122" width="16" height="17" rx="3"/></g>
+      <rect class="s-shell" x="8" y="4" width="84" height="112" rx="8"/>
+      <rect class="s-screen" x="15" y="11" width="70" height="90" rx="1.5"/>
+      <g class="s-battery"><rect x="68.5" y="15.5" width="11" height="6" rx="1.2"/><path d="M81 17.5v2"/><rect class="s-charge" x="70" y="17" width="8" height="3"/></g>
+      <path class="s-page" d="M24 36h52M24 45h52M24 54h44M24 63h52M24 72h48M24 81h30"/>
+      <g class="s-ask"><path d="M30 44h40M34 52h32"/><rect x="28" y="62" width="44" height="15" rx="2"/><path class="s-ask-word" d="M40 69.5h20"/></g>
+      <g class="s-bar"><rect x="25" y="53" width="50" height="7" rx="3.5"/><rect class="s-bar-fill" x="27" y="55" width="46" height="3" rx="1.5"/></g>
+      <path class="s-code" d="M27 46h12M44 46h12M61 46h12M27 58h12M44 58h12M61 58h12"/>
+      <path class="s-tick" d="M37 57l9 9 17-20"/>
+      <path class="s-cross" d="M41 47l18 18M59 47l-18 18"/>
+    </svg>
+  </div>
 
-  <ol class="steps" aria-label="Steps">
-    <li data-step="connect" class="current">Connect</li>
-    <li data-step="options">Choose</li>
-    <li data-step="install">Install</li>
-    <li data-step="recovery">Recovery code</li>
-    <li data-step="done">Done</li>
+  <ol class="stepper steps" aria-label="Steps">
+    <li data-step="before" class="current"><span>Get ready</span></li>
+    <li data-step="connect"><span>Connect</span></li>
+    <li data-step="options"><span>Choose</span></li>
+    <li data-step="install"><span>Install</span></li>
+    <li data-step="recovery"><span>Save code</span></li>
+    <li data-step="done"><span>Done</span></li>
   </ol>
 
   <p id="error" class="error" role="alert" hidden></p>
@@ -33,14 +57,27 @@
     <p>Open this page in Chrome or Edge on a computer (Windows, macOS, Linux or ChromeOS). They let a page write to a drive you choose; other browsers don't.</p>
   </section>
 
-  <section id="step-connect">
+  <section id="step-before">
+    <h2>Before you start</h2>
+    <p class="latest" id="latest" hidden><span><b id="latest-version"></b> is the newest version.</span>
+      <a href="https://github.com/nickel-drop/nickeldrop/releases">What's in it</a></p>
+    <p class="small" id="latest-firmware" hidden></p>
+    <ul class="ready">
+      <li><b>Back up your Kobo</b><br><span class="small">Copy its whole drive to the computer, with the hidden <code>.kobo</code> folder: that's where notes and reading progress are. Books you bought from Kobo can be downloaded again.</span></li>
+      <li><b>Make sure it's charged</b><br><span class="small">It restarts while installing, and shouldn't run out halfway.</span></li>
+      <li><b>Find a USB cable</b><br><span class="small">One that carries data. Some cables only charge.</span></li>
+    </ul>
+    <button id="ready" class="primary">I'm ready</button>
+  </section>
+
+  <section id="step-connect" hidden>
     <h2>Connect your Kobo</h2>
     <ol class="plain">
       <li>Plug the Kobo into this computer with a USB cable.</li>
       <li>On the Kobo, tap <b>Connect</b>.</li>
       <li>Choose the Kobo's drive (usually called <b>KOBOeReader</b>). The browser asks you to allow this page to change it.</li>
     </ol>
-    <button id="choose" class="primary">Choose the Kobo's drive</button>
+    <div class="buttons"><button id="choose" class="primary">Choose the Kobo's drive</button></div>
     <p class="small">Only the drive you choose is shared with this page, and only while it's open.</p>
   </section>
 
@@ -119,7 +156,24 @@
     <h2>Almost there</h2>
     <ol class="plain" id="done-steps"></ol>
     <p class="small" id="done-note"></p>
-    <p><a class="button primary" href="./">Start sending</a></p>
+
+    <h2 class="next-title">What's next?</h2>
+    <ul class="next">
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4.5" width="18" height="15" rx="2.5"/><path d="M3 9h18M6.2 6.8h.01M8.8 6.8h.01"/></svg>
+        <div><b>Send from a browser</b><p class="small" id="next-browser"></p></div>
+        <a class="button primary" href="./" id="next-browser-go"></a>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4.5h11.5a2 2 0 0 1 2 2V20H7a2 2 0 0 1-2-2zM5 18a2 2 0 0 1 2-2h11.5M9 8.5h5.5"/></svg>
+        <div><b>Send from calibre</b><p class="small">Download the plugin, then in calibre: Preferences, Plugins, Load plugin from file. Don't unpack it. <a href="https://github.com/nickel-drop/calibre-plugin#readme">More about it</a></p></div>
+        <a class="button" href="https://github.com/nickel-drop/calibre-plugin/releases/latest/download/NickelDrop.zip">Download</a>
+      </li>
+      <li>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>
+        <div><b>Send from your phone</b><p class="small">Open <b>nickel-drop.github.io</b> on it, and connect with a code from the Kobo.</p></div>
+      </li>
+    </ul>
   </section>
 
   <footer>

@@ -1,6 +1,7 @@
 # NickelDrop
 
-Send books and links to a Kobo e-reader from any browser.
+Send books and links to a Kobo e-reader from any browser, and books from calibre with the
+[NickelDrop plugin](https://github.com/nickel-drop/calibre-plugin).
 
 **Install it:** <https://nickel-drop.github.io/> (Chrome or Edge on a computer, with the
 Kobo plugged in by USB).
