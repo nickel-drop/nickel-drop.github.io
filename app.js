@@ -159,10 +159,38 @@ const koboTitle = (s) => s.device_name || `Your ${s.device_model || "Kobo"}`;
 
 function showKoboName() {
   $("kobo-name").textContent = koboTitle(current);
-  [...$("kobo-pick").options].forEach((o, i) => {
-    const s = sessions[i];
-    o.textContent = `${s.device_name || s.device_model || `Kobo ${i + 1}`} (${new URL(s.relay).host})`;
-  });
+  // The list the name opens, when there are several; two with the same name also say their relay.
+  const names = sessions.map((s, i) => s.device_name || s.device_model || `Kobo ${i + 1}`);
+  $("kobo-switch").disabled = sessions.length < 2;
+  $("kobo-list").replaceChildren(...sessions.map((s, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.setAttribute("role", "menuitemradio");
+    b.setAttribute("aria-checked", String(s === current));
+    const name = document.createElement("span");
+    name.textContent = names.indexOf(names[i]) !== names.lastIndexOf(names[i]) ? `${names[i]} (${new URL(s.relay).host})` : names[i];
+    b.append(name);
+    b.addEventListener("click", () => {
+      closeKobos();
+      $("kobo-switch").focus();
+      if (s !== current) showSender(s);
+    });
+    return b;
+  }));
+}
+
+function closeKobos() {
+  $("kobo-list").hidden = true;
+  $("kobo-switch").setAttribute("aria-expanded", "false");
+}
+
+function toggleKobos() {
+  const open = $("kobo-list").hidden;
+  closeMenu();
+  if (!open) return;
+  $("kobo-list").hidden = false;
+  $("kobo-switch").setAttribute("aria-expanded", "true");
+  $("kobo-list").querySelector("[aria-checked=true]").focus();
 }
 
 // The relay's answer from GET /session or PUT /name: keep the name with the session here too.
@@ -192,15 +220,6 @@ async function showSender(session) {
   $("menu-relay").textContent = `Relay: ${new URL(session.relay).host}`;
   $("menu-relay").title = session.relay;
 
-  const pick = $("kobo-pick");
-  pick.textContent = "";
-  sessions.forEach((s, i) => {
-    const o = document.createElement("option");
-    o.value = s.device_id;
-    o.selected = s === session;
-    pick.append(o);
-  });
-  $("kobo-row").hidden = sessions.length < 2;
   showKoboName();
 
   $("sent").textContent = "";
@@ -210,7 +229,7 @@ async function showSender(session) {
     if (current !== session) return;
     limits = info.limits || null;
     if (limits?.max_file) {
-      $("drop-note").textContent = `EPUB, KEPUB, PDF, MOBI, CBZ, CBR, TXT, HTML or RTF, up to ${megabytes(limits.max_file)} each.`;
+      $("drop-note").textContent = `EPUB, KEPUB, PDF, CBZ, CBR, TXT, HTML or RTF, up to ${megabytes(limits.max_file)} each.`;
     }
   }).catch(() => {});
   try {
@@ -252,7 +271,9 @@ async function reload() {
 
 // ------------------------------------------------------------------ the menu
 
+// Closes the list of Kobos too: only one of the two is open at a time.
 function closeMenu() {
+  closeKobos();
   $("menu").hidden = true;
   $("menu-btn").setAttribute("aria-expanded", "false");
   disarmDisconnect();
@@ -269,6 +290,11 @@ function toggleMenu() {
 }
 
 // ------------------------------------------------------------------ renaming
+
+// Back to what's next to the name: the pencil, or with several Kobos (no pencil) the name itself.
+function focusName() {
+  $(sessions.length > 1 ? "kobo-switch" : "rename-btn").focus();
+}
 
 function openRename() {
   closeMenu();
@@ -295,7 +321,7 @@ async function rename(event) {
   try {
     await keepNaming(session, await call("PUT", "/name", { name }));
     closeRename();
-    $("rename-btn").focus();
+    focusName();
     toast(name ? `Renamed to “${name}”` : "Name set back to the model");
   } catch (e) {
     showProblem(e);
@@ -903,21 +929,20 @@ async function start() {
   for (const r of document.querySelectorAll("input[name=link-as]")) r.addEventListener("change", updateLinkAs);
   $("menu-btn").addEventListener("click", (e) => { e.stopPropagation(); toggleMenu(); });
   $("menu").addEventListener("click", (e) => e.stopPropagation());
-  document.addEventListener("click", () => { if (!$("menu").hidden) closeMenu(); });
+  document.addEventListener("click", () => { if (!$("menu").hidden || !$("kobo-list").hidden) closeMenu(); });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && !$("menu").hidden) { closeMenu(); $("menu-btn").focus(); }
+    if (e.key === "Escape" && !$("kobo-list").hidden) { closeKobos(); $("kobo-switch").focus(); }
   });
   $("disconnect").addEventListener("click", disconnect);
   $("rename-btn").addEventListener("click", openRename);
   $("rename-item").addEventListener("click", openRename);
   $("rename-form").addEventListener("submit", rename);
-  $("rename-cancel").addEventListener("click", () => { closeRename(); $("rename-btn").focus(); });
-  $("rename-input").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeRename(); $("rename-btn").focus(); } });
+  $("rename-cancel").addEventListener("click", () => { closeRename(); focusName(); });
+  $("rename-input").addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); closeRename(); focusName(); } });
   $("connect-another").addEventListener("click", () => { closeMenu(); openConnect(); });
-  $("kobo-pick").addEventListener("change", (e) => {
-    const s = sessions.find((x) => x.device_id === e.target.value);
-    if (s) showSender(s);
-  });
+  $("kobo-switch").addEventListener("click", (e) => { e.stopPropagation(); toggleKobos(); });
+  $("kobo-list").addEventListener("click", (e) => e.stopPropagation());
   document.addEventListener("visibilitychange", () => { if (document.hidden) stopSent(); else pageUsed(); });
   for (const type of ["pointerdown", "keydown", "focus"]) window.addEventListener(type, pageUsed, { passive: true });
   setInterval(() => { if (!document.hidden && !$("sender").hidden) renderSent(); }, 60_000); // keep "5 min ago" current

@@ -143,8 +143,9 @@ ol.plain li { margin-bottom: 6px; }
 .tick { color: var(--good); }
 
 /* the sender */
-.sender { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 26px 30px 28px; margin: 12px auto 56px; max-width: 700px;
-  box-shadow: 0 24px 50px -30px rgba(40, 28, 10, .35); }
+.sender { background: var(--paper); border: 1px solid var(--line); border-radius: 18px; padding: 26px 30px 28px; margin: 12px auto 56px; max-width: 700px; }
+.sender button:not(:disabled):hover, .sender a.button:hover { transform: none; box-shadow: none; }
+.side-send, .side-sent, .sent-list { min-width: 0; }
 .sender-head { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-bottom: 22px; }
 .kobo-id { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .kobo-id > div { min-width: 0; }
@@ -159,6 +160,22 @@ ol.plain li { margin-bottom: 6px; }
   padding: 4px 12px; border: 1px solid var(--ink); border-radius: 10px; box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 12%, transparent); }
 .rename-form input:focus { outline: none; }
 .rename-form button { padding: 7px 16px; font-size: 14px; }
+/* several Kobos: the name opens the list of them. With one, it's only a name. */
+.kobo-title { position: relative; }
+.sender .kobo-switch, .sender .kobo-switch:hover { display: flex; align-items: center; gap: 8px; max-width: 100%; padding: 0; border: 0; border-radius: 6px; background: none; color: inherit;
+  font: inherit; letter-spacing: inherit; text-align: left; }
+.kobo-switch span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kobo-switch svg { flex: none; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .15s; }
+.kobo-switch:hover svg { stroke: var(--ink); }
+.kobo-switch[aria-expanded=true] svg { transform: rotate(180deg); }
+.kobo-switch:focus-visible { outline-offset: -2px; } /* the h1 clips what is outside it */
+.kobo-switch:disabled { opacity: 1; cursor: text; }
+.kobo-switch:disabled svg { display: none; }
+.kobo-title:has(.kobo-switch:not(:disabled)) .rename-btn { display: none; } /* it's in the … menu too */
+.kobo-list { left: 0; right: auto; }
+.kobo-list button { display: flex; justify-content: space-between; gap: 24px; }
+.kobo-list button[aria-checked=true] { font-weight: 600; }
+.kobo-list button[aria-checked=true]::after { content: "✓"; }
 .head-right { display: flex; align-items: center; gap: 8px; flex: none; }
 .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 11px; border-radius: 999px; font-size: 13px; font-weight: 600; white-space: nowrap;
   background: color-mix(in srgb, var(--muted) 14%, transparent); color: var(--muted); }
@@ -172,9 +189,9 @@ ol.plain li { margin-bottom: 6px; }
 button.icon-btn:not(:disabled):hover { transform: none; box-shadow: none; }
 .menu { position: relative; }
 .menu-pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 5; min-width: 240px; padding: 6px; background: var(--paper);
-  border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 16px 36px -14px rgba(0, 0, 0, .35); display: flex; flex-direction: column; }
+  border: 1px solid var(--line); border-radius: 12px; display: flex; flex-direction: column; }
 .menu-pop button { border: none; background: none; text-align: left; padding: 9px 12px; border-radius: 8px; font-size: 15px; }
-.menu-pop button:hover, .menu-pop button:focus-visible { background: var(--soft); transform: none; box-shadow: none; }
+.menu-pop button:hover, .menu-pop button:focus-visible { background: var(--soft); }
 .menu-pop .danger { color: var(--bad); }
 .menu-info { margin: 0 0 4px; padding: 7px 12px 9px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line);
   overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -183,11 +200,18 @@ button.icon-btn:not(:disabled):hover { transform: none; box-shadow: none; }
   border: 1.5px dashed color-mix(in srgb, var(--ink) 22%, var(--line)); border-radius: 16px; background: var(--soft);
   transition: border-color .15s, background .15s; }
 .drop:hover { border-color: color-mix(in srgb, var(--ink) 45%, var(--line)); }
-.drop-art { margin-bottom: 8px; fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; opacity: .8; }
+.drop-art { overflow: visible; margin-bottom: 8px; fill: var(--paper); stroke: var(--ink); stroke-width: 1.5; stroke-linecap: round; opacity: .8; }
 #drop-title { font-size: 18px; }
 .drop u { text-underline-offset: 2px; }
 .drop .small { margin-top: 6px; }
 .drop.over { border-style: solid; border-color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, var(--soft)); }
+/* a file is held over the page: the books make room, and an outline of the new one comes down into the gap */
+.drop-art g, .book-new { transition: transform .3s cubic-bezier(.3, 1.3, .5, 1), opacity .2s; }
+.book-new { fill: none; stroke-dasharray: 3 3; opacity: 0; transform: translateY(-14px); }
+.drop.over .books-left { transform: translateX(-8px); }
+.drop.over .book-right { transform: translateX(9px); }
+.drop.over .book-new { opacity: 1; transform: none; transition-delay: .1s; }
+@media (prefers-reduced-motion: reduce) { .drop-art g, .book-new { transition: none; } }
 .link-bar { display: flex; align-items: center; gap: 8px; padding: 5px 5px 5px 16px; margin-bottom: 10px; border: 1px solid var(--line); border-radius: 999px; background: var(--paper); }
 .link-bar:focus-within { border-color: var(--ink); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ink) 12%, transparent); }
 .link-bar svg { flex: none; color: var(--muted); }
@@ -243,6 +267,41 @@ button.icon-btn:not(:disabled):hover { transform: none; box-shadow: none; }
   .card .chip { grid-column: 2; grid-row: 2; justify-self: start; font-size: 12px; }
   .card .remove { grid-column: 3; }
   .link-bar button { padding: 8px 14px; }
+}
+
+/* wide: two sides, with no container around them */
+@media (min-width: 821px) {
+  .sender { max-width: none; padding: 0; margin: 18px 0 56px; background: none; border: 0; border-radius: 0; }
+  .sender-head { margin-bottom: 20px; }
+  .sender h1 { font-size: 40px; line-height: 1.15; }
+  .sender .icon-btn:hover { background: var(--paper); }
+  .update-notice:not([hidden]) { display: flex; align-items: center; gap: 14px; border-width: 1px; margin-bottom: 20px; }
+  .update-notice p { flex: 1; margin: 0; }
+
+  .sides { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; height: clamp(500px, calc(100vh - 230px), 660px); }
+  .side-send { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
+  .drop, .link-panel, .side-sent { border-radius: 18px; }
+  .drop { flex: 1; min-height: 0; justify-content: center; margin: 0; background: var(--paper); border-width: 2px; }
+  .drop-art { width: 120px; height: 80px; margin-bottom: 14px; }
+  #drop-title { font: 400 28px/1.2 Georgia, "Rakuten Serif", serif; }
+  .drop .small { max-width: 24em; margin-top: 12px; }
+  .link-panel { flex: none; padding: 18px; background: var(--paper); border: 1px solid var(--line); }
+  .link-bar { background: var(--soft); }
+  .sender .link-extra { margin-bottom: 0; }
+
+  .side-sent { display: flex; flex-direction: column; min-height: 0; overflow: hidden; background: var(--paper); border: 1px solid var(--line); }
+  .sent-head { align-items: center; height: 64px; flex: none; padding: 0 22px; margin: 0; border-bottom: 1px solid var(--line); }
+  .sent-head h2, .sent-head .small { line-height: 1; }
+  .sent-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: none; }
+  /* rows, not boxes inside the box */
+  .sent { gap: 0; }
+  .card { grid-template-columns: 46px minmax(0, 1fr) auto; gap: 8px 14px; padding: 14px 22px; border: 0; border-radius: 0; background: none; align-items: start; }
+  .card + .card { border-top: 1px solid var(--line); }
+  .card .badge { grid-row: 1 / span 2; }
+  .card .card-main { grid-row: 1; }
+  .card .chip { grid-column: 2; grid-row: 2; justify-self: start; }
+  .card .remove { grid-column: 3; grid-row: 1; margin: -4px -9px 0 0; }
+  .empty { display: grid; align-content: center; height: 100%; border: 0; padding: 24px 40px; }
 }
 
 /* below */

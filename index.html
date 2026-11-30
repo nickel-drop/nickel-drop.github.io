@@ -121,7 +121,11 @@
       <div class="kobo-id">
         <div>
           <div class="kobo-title" id="kobo-title">
-            <h1 id="kobo-name">Your Kobo</h1>
+            <h1><button type="button" class="kobo-switch" id="kobo-switch" aria-haspopup="menu" aria-expanded="false" aria-controls="kobo-list" disabled>
+              <span id="kobo-name">Your Kobo</span>
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 9.5l6 6 6-6"/></svg>
+            </button></h1>
+            <div class="menu-pop kobo-list" id="kobo-list" role="menu" aria-label="Send to" hidden></div>
             <button type="button" class="icon-btn rename-btn" id="rename-btn" aria-label="Rename this Kobo" title="Rename">
               <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z"/></svg>
             </button>
@@ -148,8 +152,6 @@
         </div>
       </div>
     </header>
-    <label class="field" id="kobo-row" hidden>Sending to
-      <select id="kobo-pick"></select></label>
     <p id="sender-notice" class="notice" hidden></p>
     <div id="update-notice" class="notice update-notice" hidden>
       <b>Your Kobo has an update</b>
@@ -158,18 +160,23 @@
     </div>
     <p id="sender-error" class="error" role="alert" hidden></p>
 
+    <!-- two sides on a wide page, one after the other on a narrow one -->
+    <div class="sides">
+    <div class="side-send">
     <label class="drop" id="drop" for="files">
       <svg class="drop-art" viewBox="0 0 96 64" width="96" height="64" aria-hidden="true">
-        <rect x="14" y="14" width="22" height="44" rx="2.5"/><rect x="37" y="8" width="18" height="50" rx="2.5"/>
-        <rect x="58" y="16" width="20" height="42" rx="2.5" transform="rotate(8 68 37)"/>
-        <path d="M18 22h14M18 26h10M41 16h10M41 20h7"/><path d="M6 58h84"/>
+        <path d="M6 58h84"/>
+        <g class="books-left"><rect x="14" y="14" width="22" height="44" rx="2.5"/><rect x="37" y="8" width="18" height="50" rx="2.5"/><path d="M18 22h14M18 26h10M41 16h10M41 20h7"/></g>
+        <g class="book-right"><rect x="58" y="16" width="20" height="42" rx="2.5" transform="rotate(8 68 37)"/></g>
+        <rect class="book-new" x="49" y="12" width="14" height="46" rx="2.5"/>
       </svg>
       <b id="drop-title">Drop books here</b>
       <span>or <u>choose files</u></span>
-      <span class="small" id="drop-note">EPUB, KEPUB, PDF, MOBI, CBZ, CBR, TXT, HTML or RTF.</span>
+      <span class="small" id="drop-note">EPUB, KEPUB, PDF, CBZ, CBR, TXT, HTML or RTF.</span>
       <input type="file" id="files" multiple hidden>
     </label>
 
+    <div class="link-panel">
     <form id="link-form" class="link-bar" novalidate>
       <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3-3a4.5 4.5 0 0 0-6.4-6.4l-1 1M14 10a4.5 4.5 0 0 0-6.4 0l-3 3a4.5 4.5 0 0 0 6.4 6.4l1-1" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
       <input type="url" id="link-url" placeholder="Paste a link to read on the Kobo" autocomplete="off" spellcheck="false" aria-label="Link">
@@ -186,11 +193,19 @@
       </div>
     </div>
 
+    </div>
+    </div>
+
+    <div class="side-sent">
     <div class="sent-head"><h2>Sent</h2><span class="small" id="sent-count"></span></div>
+    <div class="sent-list" tabindex="0" role="region" aria-label="Sent">
     <ul class="sent" id="sent"></ul>
     <div class="empty" id="sent-empty" hidden>
       <p><b>Nothing sent yet</b></p>
       <p class="small">Books go to the <b>Sent from PC</b> folder in the Kobo's library. Links show up on the Kobo, to open in its browser.</p>
+    </div>
+    </div>
+    </div>
     </div>
   </section>
   <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
@@ -216,7 +231,7 @@
     </details>
     <details>
       <summary>Which books can I send?</summary>
-      <p>Anything the Kobo opens: EPUB, KEPUB, PDF, MOBI, CBZ and CBR comics, TXT, HTML and RTF. Books land in the <b>Sent from PC</b> folder and show up in the library. The official relay takes books up to 50 MB each.</p>
+      <p>Anything the Kobo opens: EPUB, KEPUB, PDF, CBZ and CBR comics, TXT, HTML and RTF. Books land in the <b>Sent from PC</b> folder and show up in the library. The official relay takes books up to 50 MB each.</p>
     </details>
     <details>
       <summary>Can I send from calibre?</summary>
